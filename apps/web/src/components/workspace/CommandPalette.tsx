@@ -5,23 +5,24 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BoardGlyph } from './BoardLook';
 import { isComposing, useWorkspace } from './context';
-import { IconBoard, IconLink, IconNote, IconSearch } from './icons';
+import { IconBoard, IconLink, IconNote, IconSearch, IconTrash } from './icons';
 import { boardsOf, fold, localSearch, locate, type Data } from './model';
 
 type Item =
   | { kind: 'board'; id: string; title: string; where: string }
   | { kind: 'note'; id: string; title: string; where: string; excerpt: string }
-  | { kind: 'action'; id: string; title: string; where: string; href: string };
+  | { kind: 'action'; id: string; title: string; where: string; href?: string; run?: () => void };
 
 /**
  * ⌘K: boards and notes by name. What the browser holds answers at once (offline too, and
  * for Chinese, which full-text search cannot split into words); the server's full-text
  * search, which also reads long bodies, fills in a moment later. With `agentsHref` (the
  * owner's workspace, never a shared page), "Connect an agent" follows the boards, and a
- * query finds it by its words.
+ * query finds it by its words. "Trash" (with `onTrash`, the owner's too) works the same way.
  */
-export function CommandPalette({ data, agentsHref, onClose }: { data: Data; agentsHref?: string; onClose: () => void }) {
+export function CommandPalette({ data, agentsHref, onTrash, onClose }: { data: Data; agentsHref?: string; onTrash?: () => void; onClose: () => void }) {
   const t = useTranslations('app');
+  const tTrash = useTranslations('trash');
   const { store, openNote, showBoard } = useWorkspace();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
@@ -51,17 +52,19 @@ export function CommandPalette({ data, agentsHref, onClose }: { data: Data; agen
 
   const items = useMemo<Item[]>(() => {
     const q = query.trim();
-    const agents: Item | null = agentsHref ? { kind: 'action', id: 'agents', title: t('connectAgent'), where: '', href: agentsHref } : null;
+    const actions: Item[] = [];
+    if (agentsHref) actions.push({ kind: 'action', id: 'agents', title: t('connectAgent'), where: '', href: agentsHref });
+    if (onTrash) actions.push({ kind: 'action', id: 'trash', title: tTrash('menu'), where: '', run: onTrash });
     if (!q) {
       const all: Item[] = boardsOf(data.boards).map((b) => ({ kind: 'board' as const, id: b.id, title: b.title, where: '' }));
-      return agents ? [...all, agents] : all;
+      return [...all, ...actions];
     }
     const fq = fold(q);
     const out: Item[] = boardsOf(data.boards)
       .filter((b) => fold(b.title).includes(fq))
       .slice(0, 5)
       .map((b) => ({ kind: 'board', id: b.id, title: b.title, where: '' }));
-    if (agents && fold(agents.title).includes(fq)) out.push(agents);
+    for (const a of actions) if (fold(a.title).includes(fq)) out.push(a);
     const seen = new Set<string>();
     const pushNote = (id: string) => {
       const w = locate(data, id);
@@ -72,14 +75,16 @@ export function CommandPalette({ data, agentsHref, onClose }: { data: Data; agen
     for (const n of localSearch(data, q, 12)) pushNote(n.id);
     if (hits.q === q) for (const h of hits.hits) pushNote(h.id);
     return out.slice(0, 25);
-  }, [data, query, hits, t, agentsHref]);
+  }, [data, query, hits, t, tTrash, agentsHref, onTrash]);
 
   const choose = (item: Item | undefined) => {
     if (!item) return;
     onClose();
     if (item.kind === 'board') showBoard(item.id);
-    else if (item.kind === 'action') window.location.assign(item.href);
-    else openNote(item.id);
+    else if (item.kind === 'action') {
+      if (item.run) item.run();
+      else if (item.href) window.location.assign(item.href);
+    } else openNote(item.id);
   };
 
   const at = Math.min(active, Math.max(0, items.length - 1));
@@ -130,7 +135,7 @@ export function CommandPalette({ data, agentsHref, onClose }: { data: Data; agen
               onMouseMove={() => i !== at && setActive(i)}
               onClick={() => choose(item)}
             >
-              <span className="w-palette__icon">{item.kind === 'action' ? <IconLink /> : item.kind === 'note' ? <IconNote /> : data.boards.get(item.id)?.icon ? <BoardGlyph icon={data.boards.get(item.id)!.icon} /> : <IconBoard />}</span>
+              <span className="w-palette__icon">{item.kind === 'action' ? item.id === 'trash' ? <IconTrash /> : <IconLink /> : item.kind === 'note' ? <IconNote /> : data.boards.get(item.id)?.icon ? <BoardGlyph icon={data.boards.get(item.id)!.icon} /> : <IconBoard />}</span>
               <span className="w-palette__text">
                 <span className="w-palette__title">{item.title}</span>
                 {item.kind === 'note' && item.excerpt && <span className="w-palette__excerpt">{item.excerpt}</span>}

@@ -786,5 +786,54 @@
       },
       "note": "Para estes números, cada conta guarda a primeira vez que chegou a cada passo e o último dia em que abriu o app, em dias UTC, e nada além disso. Contas bloqueadas ou apagadas ficam fora de todos os números. \"Voltaram outro dia\" conta só quem abriu o app, então quem usa o noergo apenas por um agente aparece a menos."
     }
+  },
+  "trash": {
+    "menu": "Lixeira",
+    "title": "Lixeira",
+    "intro": "O que você ou um agente tira do quadro espera aqui {days} dias. Até lá dá para trazer de volta; depois, sai de vez.",
+    "close": "Fechar",
+    "loading": "Abrindo a lixeira…",
+    "failed": "Não deu para abrir a lixeira. Confira a conexão e tente de novo.",
+    "retry": "Tentar de novo",
+    "empty": "A lixeira está vazia. O que você ou um agente tirar de um quadro fica aqui {days} dias, e nesse tempo dá para trazer de volta.",
+    "more": "Aqui aparecem só os {count} removidos mais recentes.",
+    "kind": {
+      "board": "Quadro",
+      "lane": "Pensamento",
+      "note": "Ideia"
+    },
+    "untitled": {
+      "board": "Quadro sem nome",
+      "lane": "Pensamento sem nome",
+      "note": "Ideia sem título",
+      "picture": "Imagem"
+    },
+    "where": {
+      "note": "Em {thought}, no quadro {board}",
+      "lane": "No quadro {board}"
+    },
+    "by": "<who>{name}</who> removeu {when}",
+    "byYou": "Você removeu {when}",
+    "byNobody": "Foi para a lixeira {when}",
+    "daysLeft": "{count, plural, =0 {Sai hoje} one {Falta # dia} other {Faltam # dias}}",
+    "contains": {
+      "lane": "{count, plural, =0 {Sem ideias} one {Volta com # ideia} other {Volta com # ideias}}",
+      "board": "{count, plural, =0 {Sem pensamentos} one {Volta com # pensamento} other {Volta com # pensamentos}}"
+    },
+    "restore": "Restaurar",
+    "restoreLabel": "Restaurar “{title}”",
+    "restoring": "Restaurando…",
+    "blocked": {
+      "lane": "Restaure o pensamento primeiro.",
+      "board": "Restaure o quadro primeiro."
+    },
+    "restored": {
+      "note": "“{title}” voltou para {thought}, no quadro {board}.",
+      "lane": "“{title}” voltou para o quadro {board}.",
+      "board": "O quadro “{title}” voltou."
+    },
+    "show": "Mostrar",
+    "restoreFailed": "Não deu para restaurar “{title}”. Tente de novo daqui a pouco.",
+    "gone": "“{title}” já não está na lixeira."
   }
 }

@@ -101,8 +101,8 @@ test('the palette offers to connect an agent after the boards, finds it by its w
   await page.keyboard.press('Meta+k');
   const box = page.getByRole('combobox', { name: 'Search' });
   const action = (name: string) => page.getByRole('option', { name, exact: true });
-  // An empty query lists the boards, then the action.
-  await expect(page.getByRole('option')).toHaveText(['My projects', 'Connect an agent']);
+  // An empty query lists the boards, then the actions.
+  await expect(page.getByRole('option')).toHaveText(['My projects', 'Connect an agent', 'Trash']);
   await box.fill('agent');
   await expect(action('Connect an agent')).toBeVisible();
   await box.fill('whiteboard');

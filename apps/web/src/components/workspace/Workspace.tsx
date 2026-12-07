@@ -28,6 +28,7 @@ import { NoteDrawer } from './NoteDrawer';
 import { focusNote } from './NoteCard';
 import { SharePanel, type ShareTargetAt } from './SharePanel';
 import { WorkspaceStore, type WorkspaceState } from './store';
+import { TrashPanel } from './TrashPanel';
 import { Confirm, InlineEdit, Menu } from './ui';
 import { firstStepsPrefs, LAYOUT } from './view-prefs';
 import './workspace.css';
@@ -125,6 +126,7 @@ export function Workspace({
   const [chosenBoard, setChosenBoard] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
+  const [trash, setTrash] = useState(false);
   const [view, setView] = useState<'board' | 'due'>('board');
   const [hideDone, setHideDone] = useState(false);
   const [creatingBoard, setCreatingBoard] = useState(false);
@@ -516,7 +518,7 @@ export function Workspace({
           ) : (
             <>
               {steps && data && <FirstSteps userId={userId} steps={steps} data={data} boardId={boardId} agentsHref={agentsHref} onOpenMap={openMap} />}
-              <AccountMenu store={store} data={data} agentsHref={agentsHref} adminHref={adminHref} sourceUrl={sourceUrl} signOut={signOut!} onImported={showBoard} />
+              <AccountMenu store={store} data={data} agentsHref={agentsHref} adminHref={adminHref} sourceUrl={sourceUrl} signOut={signOut!} onImported={showBoard} onTrash={() => setTrash(true)} />
             </>
           )}
         </header>
@@ -544,7 +546,7 @@ export function Workspace({
                 </div>
               }
             >
-              <LaneMap data={data} laneId={map.id} blocked={palette || !!openNoteVisible || !!customizing || !!lookingAt} covered={palette || !!customizing || !!lookingAt} onClose={closeMap} />
+              <LaneMap data={data} laneId={map.id} blocked={palette || trash || !!openNoteVisible || !!customizing || !!lookingAt} covered={palette || trash || !!customizing || !!lookingAt} onClose={closeMap} />
             </Contained>
           ) : boardId && layout === 'cards' ? (
             <Gallery data={data} boardId={boardId} hideDone={hideDone} onOpen={revealLane} />
@@ -608,7 +610,8 @@ export function Workspace({
         </div>
 
         {openNoteVisible && data && <NoteDrawer data={data} noteId={openNoteVisible} onClose={closeNote} />}
-        {palette && data && <CommandPalette data={data} agentsHref={shared ? undefined : agentsHref} onClose={() => setPalette(false)} />}
+        {palette && data && <CommandPalette data={data} agentsHref={shared ? undefined : agentsHref} onTrash={shared ? undefined : () => setTrash(true)} onClose={() => setPalette(false)} />}
+        {trash && data && !shared && <TrashPanel data={data} onClose={() => setTrash(false)} />}
         {customizing && can.own && data?.lanes.get(customizing.laneId) && <CustomizePanel key={customizing.laneId} data={data} target={customizing} onClose={() => setCustomizing(null)} />}
         {lookingAt && data?.boards.get(lookingAt.boardId) && <BoardLookPanel key={lookingAt.boardId} board={data.boards.get(lookingAt.boardId)!} anchor={lookingAt.anchor} onClose={closeLook} />}
         {sharing && <SharePanel key={`${sharing.kind}:${sharing.id}`} target={sharing} onClose={() => setSharing(null)} />}
@@ -752,8 +755,27 @@ function Notices({ state, store }: { state: WorkspaceState; store: WorkspaceStor
   );
 }
 
-function AccountMenu({ store, data, agentsHref, adminHref, sourceUrl, signOut, onImported }: { store: WorkspaceStore; data: Data | null; agentsHref: string; adminHref?: string; sourceUrl: string; signOut: () => Promise<void>; onImported: (boardId: string) => void }) {
+function AccountMenu({
+  store,
+  data,
+  agentsHref,
+  adminHref,
+  sourceUrl,
+  signOut,
+  onImported,
+  onTrash,
+}: {
+  store: WorkspaceStore;
+  data: Data | null;
+  agentsHref: string;
+  adminHref?: string;
+  sourceUrl: string;
+  signOut: () => Promise<void>;
+  onImported: (boardId: string) => void;
+  onTrash: () => void;
+}) {
   const t = useTranslations('app');
+  const tTrash = useTranslations('trash');
   const tNav = useTranslations('nav');
   const locale = useLocale();
   const file = useRef<HTMLInputElement>(null);
@@ -812,6 +834,17 @@ function AccountMenu({ store, data, agentsHref, adminHref, sourceUrl, signOut, o
               }}
             >
               {t('import')}
+            </button>
+            <button
+              type="button"
+              className="w-menu__item"
+              disabled={!data}
+              onClick={() => {
+                close();
+                onTrash();
+              }}
+            >
+              {tTrash('menu')}
             </button>
             <a className="w-menu__item" href={agentsHref}>
               {tNav('agents')}
