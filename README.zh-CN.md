@@ -54,6 +54,10 @@ https://noergo.com/mcp
 | Grok | grok.com/connectors → New Connector → Custom |
 | Grok Build、VS Code、Antigravity、Gemini | 各自一次点击或一条命令，见[智能体页面](https://noergo.com/zh/agents) |
 
+编程智能体也可以把 noergo 装成插件，里面带三个画思维导图的技能：
+[nhkameda/noergo-plugin](https://github.com/nhkameda/noergo-plugin)（Claude Code、Codex、Gemini CLI）。
+服务器已收录在官方 MCP 注册表中，名称是 `com.noergo/noergo`。
+
 助手会自己通过 OAuth 2.1 登录。你在 noergo 的授权页面上确认，可以把这次连接设为只读，
 也可以随时断开。然后打开一个想法，对它说：
 

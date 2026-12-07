@@ -57,6 +57,10 @@ https://noergo.com/mcp
 | Grok | grok.com/connectors → New Connector → Custom |
 | Grok Build, VS Code, Antigravity, Gemini | Um clique ou um comando cada, na [página Agentes](https://noergo.com/pt/agents) |
 
+Agentes de código também instalam o noergo como plugin, que traz três skills de mapa mental:
+[nhkameda/noergo-plugin](https://github.com/nhkameda/noergo-plugin) (Claude Code, Codex, Gemini CLI).
+O servidor está no registro oficial MCP como `com.noergo/noergo`.
+
 O assistente entra sozinho por OAuth 2.1. Você aprova na tela de consentimento do noergo,
 onde dá para deixar a conexão só leitura, e pode encerrá-la quando quiser. Depois abra um
 pensamento e diga algo como:

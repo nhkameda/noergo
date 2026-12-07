@@ -22,6 +22,11 @@ with the links and commands built for your instance's address.
 | Gemini app | gemini.google.com → Settings → Connected Apps → Add a custom app, then the server URL. Web only | personal account, 18 or over, in the United States, in English, with History on; plans are not documented | OAuth: dynamic registration, or credentials under Advanced features | yes; every write is confirmed by hand | the phone app uses it once added on the web; Gemini Live is not documented |
 | Any other MCP client | Streamable HTTP at `https://<your domain>/mcp` | n/a | OAuth; without it, a personal token as `Authorization: Bearer nrg_…` | yes, unless read-only | n/a |
 
+The hosted server is in the official MCP registry as `com.noergo/noergo` (`server.json` at the
+root of this repository). [nhkameda/noergo-plugin](https://github.com/nhkameda/noergo-plugin)
+packages its address with three skills as a plugin for Claude Code, Codex and Gemini CLI;
+someone hosting their own replaces the address in its manifests.
+
 Voice APIs that take a remote MCP server as a tool (OpenAI Realtime, xAI's Voice Agent)
 can use a personal token as the `authorization` of that tool.
 
