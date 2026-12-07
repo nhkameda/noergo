@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { sql, withWorkspace, type Database } from '../src/db';
 import { newId } from '../src/ids';
+import type { ChangeEffect } from '../src/ops/apply';
 import { executeOps, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { readFile, storeImage } from '../src/files';
@@ -251,6 +252,24 @@ describe.skipIf(!testDb)('database', () => {
         await rec.db.destroy();
       }
     });
+
+    it('logs a note as it was without its body, and as it is in full', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const lane = (await snapshot(a.workspaceId, app)).lanes[0]!.id;
+      const id = newId();
+      await run(a.ctx, { type: 'note.create', id, laneId: lane, title: 'Log', body: 'first text' });
+      const [o] = await run(a.ctx, { type: 'note.update', id, appendText: 'second' });
+      const row = await withWorkspace(a.workspaceId, (tx) => tx.selectFrom('changes').select('effects').where('workspace_id', '=', a.workspaceId).where('seq', '=', applied(o).seq!).executeTakeFirstOrThrow(), { db: app });
+      const [e] = row.effects as ChangeEffect[];
+      expect(e!.before).toMatchObject({ kind: 'note', data: { id, title: 'Log', excerpt: 'first text', bodyLength: 10 } });
+      expect(e!.before!.data).not.toHaveProperty('body');
+      expect(e!.after).toMatchObject({ kind: 'note', data: { id, body: 'first text\nsecond', bodyLength: 17 } });
+      // The answer to the op, and so the live stream, still carry the new body.
+      expect(applied(o).effects[0]).toMatchObject({ kind: 'note', data: { body: 'first text\nsecond' } });
+      const page = await changesSince(a.workspaceId, applied(o).seq! - 1, 500, app);
+      expect(!page.reset && page.changes[0]!.effects[0]).toMatchObject({ kind: 'note', data: { body: 'first text\nsecond' } });
+    });
   });
 
   describe('note bodies', () => {
@@ -372,6 +391,36 @@ describe.skipIf(!testDb)('database', () => {
       expect(after.note.body).toBe('ver [[Destino]]');
       expect(after.outgoing.map((l) => l.to.id)).toEqual([dst]);
       expect((await getNote(a.workspaceId, dst, pools().app)).incoming.map((l) => l.from.id)).toEqual([src]);
+    });
+
+    it('rewrites no more text than its budget on a rename, oldest notes first, and the rename still applies', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const lane = (await snapshot(a.workspaceId, app)).lanes[0]!.id;
+      const hub = newId();
+      await run(a.ctx, { type: 'note.create', id: hub, laneId: lane, title: 'Hub' });
+      // Ten bodies fit in the budget, the eleventh does not.
+      const length = 95_000;
+      const sources = Array.from({ length: Math.floor(LIMITS.renameRewriteChars / length) + 1 }, () => newId());
+      expect(sources).toHaveLength(11);
+      for (const id of sources) applied((await run(a.ctx, { type: 'note.create', id, laneId: lane, title: `s ${id}`, body: `[[Hub]] ${'x'.repeat(length - 8)}` }))[0]);
+
+      const [o] = await run(a.ctx, { type: 'note.update', id: hub, title: 'Centre' });
+      const seq = applied(o).seq!;
+      const heads = [];
+      for (const id of sources) heads.push((await getNote(a.workspaceId, id, app)).note.body!.slice(0, 11));
+      expect(heads).toEqual([...Array<string>(10).fill('[[Centre]] '), '[[Hub]] xxx']);
+      // The one past the budget is left as it was: its text, and its link to the note by id.
+      const last = await getNote(a.workspaceId, sources[10]!, app);
+      expect(last.note.version).toBe(1);
+      expect(last.outgoing.map((l) => [l.to.id, l.origin])).toEqual([[hub, 'wikilink']]);
+      const size = await withWorkspace(
+        a.workspaceId,
+        (tx) => tx.selectFrom('changes').select(sql<number>`octet_length(effects::text)`.as('n')).where('workspace_id', '=', a.workspaceId).where('seq', '=', seq).executeTakeFirstOrThrow(),
+        { db: app },
+      );
+      expect(size.n).toBeGreaterThan(10 * length);
+      expect(size.n).toBeLessThan(1.1 * LIMITS.renameRewriteChars);
     });
 
     it('resolves the seeded tour link', async () => {

@@ -1,7 +1,7 @@
 import { sql, withWorkspace, type Db, type Tx, getDb } from '../db';
 import type { Effect } from '../dto';
 import { DomainError, isDomainError, type DomainErrorCode } from '../errors';
-import { applyOp, type OpCtx } from './apply';
+import { applyOp, type ChangeEffect, type OpCtx } from './apply';
 import type { Envelope, Op } from './schema';
 
 export interface ExecCtx extends OpCtx {
@@ -112,6 +112,16 @@ async function lockWorkspace(tx: Tx, ctx: ExecCtx): Promise<{ seq: number }> {
   return ws;
 }
 
+/**
+ * The change log keeps a note's state before a change without its body: nothing reads it
+ * (undo sends inverse ops; shares.ts reads only where a note was), and it doubled each row.
+ */
+function logged(e: ChangeEffect): ChangeEffect {
+  if (e.before?.kind !== 'note' || e.before.data.body === undefined) return e;
+  const { body: _body, ...data } = e.before.data;
+  return { before: { kind: 'note', data }, after: e.after };
+}
+
 async function runOne(tx: Tx, ctx: ExecCtx, ws: { seq: number }, { opId, op }: Envelope): Promise<OpOutcome> {
   const narrowed = ctx.guard ? { ...ctx, ...(await ctx.guard(tx, op)) } : ctx;
   const receipt = await tx.selectFrom('op_receipts').select('result').where('workspace_id', '=', ctx.workspaceId).where('op_id', '=', opId).executeTakeFirst();
@@ -133,7 +143,7 @@ async function runOne(tx: Tx, ctx: ExecCtx, ws: { seq: number }, { opId, op }: E
         op: op.type,
         entity_kind: applied.entity.kind,
         entity_id: applied.entity.id,
-        effects: JSON.stringify(applied.effects),
+        effects: JSON.stringify(applied.effects.map(logged)),
       })
       .execute();
   }

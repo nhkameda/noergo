@@ -2,6 +2,7 @@ import { sql, type Tx } from '../db';
 import type { Note } from '../db/types';
 import { linkDto, noteDto } from '../dto';
 import { newId } from '../ids';
+import { LIMITS } from '../limits';
 import type { ChangeEffect, OpCtx } from './apply';
 
 /**
@@ -182,6 +183,11 @@ export async function resolvePending(tx: Tx, ctx: OpCtx, title: string): Promise
 /**
  * After `note` was renamed from oldTitle, rewrite [[oldTitle]] in the notes that link to it
  * by wikilink, so the text keeps matching the graph.
+ *
+ * One op rewrites at most MAX_PER_NOTE notes and LIMITS.renameRewriteChars of their bodies
+ * together, oldest note first, so its change row stays bounded and the same notes follow
+ * every time. The notes past either limit keep their text and their link, which still points
+ * at this note by id; their next body write resolves [[oldTitle]] by title again.
  */
 export async function propagateRename(tx: Tx, ctx: OpCtx, note: Note, oldTitle: string): Promise<ChangeEffect[]> {
   const ws = ctx.workspaceId;
@@ -190,7 +196,7 @@ export async function propagateRename(tx: Tx, ctx: OpCtx, note: Note, oldTitle: 
   let q = tx
     .selectFrom('links')
     .innerJoin('notes', (j) => j.onRef('notes.id', '=', 'links.from_id').onRef('notes.workspace_id', '=', 'links.workspace_id'))
-    .selectAll('notes')
+    .select(['notes.id', sql<number>`char_length(notes.body)`.as('length')])
     .where('links.workspace_id', '=', ws)
     .where('links.origin', '=', 'wikilink')
     .where('links.to_kind', '=', 'note')
@@ -200,7 +206,16 @@ export async function propagateRename(tx: Tx, ctx: OpCtx, note: Note, oldTitle: 
     .where('notes.id', '!=', note.id);
   // Through a link, only notes inside it follow the rename; a private note keeps its text.
   if (lanes) q = q.where('notes.lane_id', 'in', lanes);
-  const sources = await q.limit(MAX_PER_NOTE).forUpdate('notes').execute();
+  const candidates = await q.orderBy('notes.created_at').orderBy('notes.id').limit(MAX_PER_NOTE).forUpdate('notes').execute();
+  const chosen: string[] = [];
+  let chars = 0;
+  for (const c of candidates) {
+    if (chars + c.length > LIMITS.renameRewriteChars) break;
+    chars += c.length;
+    chosen.push(c.id);
+  }
+  if (!chosen.length) return [];
+  const sources = await tx.selectFrom('notes').selectAll().where('workspace_id', '=', ws).where('id', 'in', chosen).orderBy('created_at').orderBy('id').execute();
 
   const effects: ChangeEffect[] = [];
   for (const src of sources) {
