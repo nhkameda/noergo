@@ -1,4 +1,4 @@
-import { recordConnection } from '@noergo/core';
+import { executeOps, newId, recordConnection, snapshot } from '@noergo/core';
 import { sql } from '@noergo/core/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { closePools, newAccount, pools, testDb } from '../../../packages/core/test/fixtures';
@@ -38,6 +38,31 @@ describe.skipIf(!testDb)('retention', () => {
     expect(await job('oauth-expired').run(jobs)).toBe(1);
     expect(await job('oauth-unused-clients').run(jobs)).toBe(1);
     expect(await payloads()).toEqual(['AccessToken:live-token', 'Client:dcr_connected', 'Client:dcr_new', 'Client:https://chatgpt.com/oauth/client.json']);
+  });
+
+  it('empties the trash after 30 days, once', async () => {
+    const { jobs, app } = pools();
+    const acct = await newAccount();
+    const lane = (await snapshot(acct.workspaceId, app)).lanes[0]!;
+    const [old, young] = [newId(), newId()];
+    const ops = [
+      { type: 'note.create', id: old, laneId: lane.id, title: 'old' },
+      { type: 'note.create', id: young, laneId: lane.id, title: 'young' },
+      { type: 'note.delete', id: old },
+      { type: 'note.delete', id: young },
+    ] as const;
+    for (const o of await executeOps(acct.ctx, ops.map((op) => ({ opId: newId(), op })), app)) expect(o.status).toBe('applied');
+    await jobs.updateTable('notes').set({ deleted_at: sql`now() - interval '31 days'` }).where('id', '=', old).execute();
+    const count = async () => (await jobs.selectFrom('workspaces').select('note_count').where('id', '=', acct.workspaceId).executeTakeFirstOrThrow()).note_count;
+    const before = await count();
+
+    // As the worker runs it: on one connection, which holds the job's advisory lock.
+    const run = () => jobs.connection().execute((conn) => job('trash').run(conn));
+    expect(await run()).toBe(1);
+    expect(await run()).toBe(0);
+    const left = (await jobs.selectFrom('notes').select('id').where('workspace_id', '=', acct.workspaceId).where('id', 'in', [old, young]).execute()).map((r) => r.id);
+    expect(left).toEqual([young]);
+    expect(await count()).toBe(before - 1);
   });
 
   it('keeps the security log and what is on screen only as long as they are any use', async () => {
