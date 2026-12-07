@@ -1,5 +1,200 @@
-import { sql, type Db, type NodeKind, type Tx } from './db';
+import { sql, withWorkspace, type Db, type NodeKind, type Tx } from './db';
+import type { ActorKind } from './db/types';
+import { excerptOf } from './dto';
 import { LIMITS } from './limits';
+
+/** One thing in the trash, as the Trash panel lists it. In code a thought is a lane and an idea a note. */
+export interface TrashItem {
+  kind: 'board' | 'lane' | 'note';
+  id: string;
+  title: string;
+  /** An idea without a title: the start of its body, and whether it is a picture. */
+  excerpt?: string;
+  picture?: boolean;
+  /** Where it lived: an idea's thought and board, a thought's board. */
+  board: { id: string; title: string } | null;
+  lane: { id: string; title: string } | null;
+  deletedAt: string;
+  /** When the worker removes it for good: its own date, or its container's if that is older. */
+  purgeAt: string;
+  /** Who sent it there (the last writer of a trashed row is whoever deleted it); null when the data does not say. */
+  by: { kind: ActorKind; label: string; self: boolean } | null;
+  /**
+   * The thought or board it lives in is in the trash too. An idea in a trashed thought cannot
+   * be restored (note.restore refuses it), and one restored into a trashed board, or a
+   * thought restored onto one, would stay out of sight: the container comes back first.
+   */
+  blockedBy: 'lane' | 'board' | null;
+  /** What comes back with it: a thought's ideas, a board's thoughts. */
+  contains?: number;
+}
+
+export interface TrashList {
+  items: TrashItem[];
+  /** More than `limit` things are in the trash; the oldest were left out. */
+  more: boolean;
+}
+
+/** How many things one listing of the trash returns at most. */
+export const TRASH_LIST_LIMIT = 200;
+
+/** How much of a body is read to cut an untitled idea's excerpt from (excerptOf flattens whitespace). */
+const EXCERPT_SOURCE = 2 * LIMITS.excerpt;
+
+const iso = (d: Date | string) => new Date(d).toISOString();
+
+/**
+ * What a person can still bring back: boards, thoughts and ideas whose own deleted_at is set
+ * and inside LIMITS.trashDays, newest first, at most `limit`. An idea of a thought (or a
+ * thought of a board) trashed with its container keeps deleted_at NULL and is not listed: it
+ * comes back with the container, which says how many it holds. What crossed the window, by
+ * its own date or its container's, is left out even before the worker has run: it can no
+ * longer be counted on.
+ *
+ * Row-level security scopes the transaction, and every statement names the workspace too.
+ */
+export async function listTrash(workspaceId: string, opts: { viewerId?: string; limit?: number } = {}, db?: Db): Promise<TrashList> {
+  const limit = Math.max(1, Math.min(opts.limit ?? TRASH_LIST_LIMIT, TRASH_LIST_LIMIT));
+  const ws = workspaceId;
+  return withWorkspace(
+    ws,
+    async (tx) => {
+      const cutoff = sql<Date>`now() - make_interval(days => ${LIMITS.trashDays})`;
+      const window = sql<string>`make_interval(days => ${LIMITS.trashDays})`;
+      const inside = (column: 'l.deleted_at' | 'b.deleted_at') => sql<boolean>`(${sql.ref(column)} IS NULL OR ${sql.ref(column)} >= ${cutoff})`;
+
+      const [notes, lanes, boards] = await Promise.all([
+        tx
+          .selectFrom('notes as n')
+          .innerJoin('lanes as l', (j) => j.onRef('l.id', '=', 'n.lane_id').onRef('l.workspace_id', '=', 'n.workspace_id'))
+          .innerJoin('boards as b', (j) => j.onRef('b.id', '=', 'l.board_id').onRef('b.workspace_id', '=', 'l.workspace_id'))
+          .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'n.updated_by').onRef('a.workspace_id', '=', 'n.workspace_id'))
+          .select([
+            'n.id',
+            'n.title',
+            'n.kind as note_kind',
+            sql<string>`left(n.body, ${EXCERPT_SOURCE})`.as('head'),
+            sql<number>`char_length(n.body)`.as('body_length'),
+            'n.deleted_at',
+            sql<Date>`LEAST(n.deleted_at, l.deleted_at, b.deleted_at) + ${window}`.as('purge_at'),
+            'l.id as lane_id',
+            'l.title as lane_title',
+            'l.deleted_at as lane_deleted_at',
+            'b.id as board_id',
+            'b.title as board_title',
+            'b.deleted_at as board_deleted_at',
+            'a.kind as actor_kind',
+            'a.label as actor_label',
+            'a.user_id as actor_user',
+          ])
+          .where('n.workspace_id', '=', ws)
+          .where('n.deleted_at', 'is not', null)
+          .where('n.deleted_at', '>=', cutoff)
+          .where(inside('l.deleted_at'))
+          .where(inside('b.deleted_at'))
+          .orderBy('n.deleted_at', 'desc')
+          .orderBy('n.id', 'desc')
+          .limit(limit + 1)
+          .execute(),
+        tx
+          .selectFrom('lanes as l')
+          .innerJoin('boards as b', (j) => j.onRef('b.id', '=', 'l.board_id').onRef('b.workspace_id', '=', 'l.workspace_id'))
+          .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'l.updated_by').onRef('a.workspace_id', '=', 'l.workspace_id'))
+          .select([
+            'l.id',
+            'l.title',
+            'l.deleted_at',
+            sql<Date>`LEAST(l.deleted_at, b.deleted_at) + ${window}`.as('purge_at'),
+            'b.id as board_id',
+            'b.title as board_title',
+            'b.deleted_at as board_deleted_at',
+            'a.kind as actor_kind',
+            'a.label as actor_label',
+            'a.user_id as actor_user',
+            sql<number>`(SELECT count(*)::int FROM notes c WHERE c.workspace_id = ${ws} AND c.lane_id = l.id AND c.deleted_at IS NULL)`.as('contains'),
+          ])
+          .where('l.workspace_id', '=', ws)
+          .where('l.deleted_at', 'is not', null)
+          .where('l.deleted_at', '>=', cutoff)
+          .where(inside('b.deleted_at'))
+          .orderBy('l.deleted_at', 'desc')
+          .orderBy('l.id', 'desc')
+          .limit(limit + 1)
+          .execute(),
+        tx
+          .selectFrom('boards as b')
+          .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'b.updated_by').onRef('a.workspace_id', '=', 'b.workspace_id'))
+          .select([
+            'b.id',
+            'b.title',
+            'b.deleted_at',
+            sql<Date>`b.deleted_at + ${window}`.as('purge_at'),
+            'a.kind as actor_kind',
+            'a.label as actor_label',
+            'a.user_id as actor_user',
+            sql<number>`(SELECT count(*)::int FROM lanes c WHERE c.workspace_id = ${ws} AND c.board_id = b.id AND c.deleted_at IS NULL)`.as('contains'),
+          ])
+          .where('b.workspace_id', '=', ws)
+          .where('b.deleted_at', 'is not', null)
+          .where('b.deleted_at', '>=', cutoff)
+          .orderBy('b.deleted_at', 'desc')
+          .orderBy('b.id', 'desc')
+          .limit(limit + 1)
+          .execute(),
+      ]);
+
+      const by = (r: { actor_kind: ActorKind | null; actor_label: string | null; actor_user: string | null }): TrashItem['by'] =>
+        r.actor_kind ? { kind: r.actor_kind, label: r.actor_label ?? '', self: r.actor_kind === 'user' && !!opts.viewerId && r.actor_user === opts.viewerId } : null;
+
+      const items: TrashItem[] = [
+        ...notes.map((r): TrashItem => {
+          const untitled = !r.title.trim();
+          return {
+            kind: 'note',
+            id: r.id,
+            title: r.title,
+            ...(untitled ? { excerpt: excerptOf(r.head, r.body_length > [...r.head].length) } : {}),
+            ...(r.note_kind === 'image' ? { picture: true } : {}),
+            board: { id: r.board_id, title: r.board_title },
+            lane: { id: r.lane_id, title: r.lane_title },
+            deletedAt: iso(r.deleted_at!),
+            purgeAt: iso(r.purge_at),
+            by: by(r),
+            blockedBy: r.lane_deleted_at ? 'lane' : r.board_deleted_at ? 'board' : null,
+          };
+        }),
+        ...lanes.map((r): TrashItem => ({
+          kind: 'lane',
+          id: r.id,
+          title: r.title,
+          board: { id: r.board_id, title: r.board_title },
+          lane: null,
+          deletedAt: iso(r.deleted_at!),
+          purgeAt: iso(r.purge_at),
+          by: by(r),
+          blockedBy: r.board_deleted_at ? 'board' : null,
+          contains: Number(r.contains),
+        })),
+        ...boards.map((r): TrashItem => ({
+          kind: 'board',
+          id: r.id,
+          title: r.title,
+          board: null,
+          lane: null,
+          deletedAt: iso(r.deleted_at!),
+          purgeAt: iso(r.purge_at),
+          by: by(r),
+          blockedBy: null,
+          contains: Number(r.contains),
+        })),
+      ];
+      // Each kind brought at most limit + 1 of its newest: the newest `limit` of all three are among them.
+      items.sort((a, b) => (a.deletedAt === b.deletedAt ? (a.id < b.id ? 1 : -1) : a.deletedAt < b.deletedAt ? 1 : -1));
+      return { items: items.slice(0, limit), more: items.length > limit };
+    },
+    { db, snapshot: true },
+  );
+}
 
 /** What one run of purgeTrash removed. */
 export interface TrashPurged {

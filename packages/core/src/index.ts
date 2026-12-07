@@ -16,6 +16,7 @@ export * from './redact';
 export * from './revisions';
 export * from './settings';
 export * from './shares';
+export { listTrash, TRASH_LIST_LIMIT, type TrashItem, type TrashList } from './trash';
 export * from './workspace';
 export { applyOp, type Applied, type ChangeEffect, type OpCtx } from './ops/apply';
 export { CHANGES_CHANNEL, executeAtomic, executeOps, type AppliedOutcome, type ExecCtx, type OpOutcome, type RefusedOutcome } from './ops/execute';
