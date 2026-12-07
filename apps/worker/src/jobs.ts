@@ -27,6 +27,7 @@ async function deleteInBatches(db: Db, statement: () => ReturnType<typeof sql<{ 
 
 export const JOBS: Job[] = [
   {
+    // A browser may resend an op it queued weeks ago (LIMITS.receiptDays): its receipt must still answer.
     name: 'op-receipts',
     everyMs: 60 * 60_000,
     run: (db) =>
@@ -34,7 +35,7 @@ export const JOBS: Job[] = [
         db,
         () => sql<{ n: number }>`WITH gone AS (
           DELETE FROM op_receipts WHERE ctid IN (
-            SELECT ctid FROM op_receipts WHERE created_at < now() - interval '48 hours' LIMIT ${BATCH})
+            SELECT ctid FROM op_receipts WHERE created_at < now() - make_interval(days => ${LIMITS.receiptDays}) LIMIT ${BATCH})
           RETURNING 1) SELECT count(*)::int AS n FROM gone`,
       ),
   },

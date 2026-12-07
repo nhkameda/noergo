@@ -109,6 +109,7 @@
     "account": "Conta",
     "import": "Importar backup do protótipo (.json)",
     "importBoardTitle": "Importado do Ideário",
+    "offlineCopyTitle": "{title} (cópia offline)",
     "notesCount": "{count, plural, one {# nota} other {# notas}}",
     "cards": {
       "region": "Pensamentos em cards",
@@ -269,7 +270,9 @@
       "coverFailed": "Não foi possível salvar a imagem. Tente de novo.",
       "moveBlocked": "“{title}” está ligado a mais de uma ideia acima dele, então só muda de lugar entre os itens ao lado.",
       "mapFreed": "Você posicionou uma ideia à mão, então este mapa ficou livre. Organizar arruma de novo.",
-      "readOnly": "Este link só deixa ver."
+      "readOnly": "Este link só deixa ver.",
+      "offlineCopy": "Uma edição de “{title}” feita sem conexão não pôde ser juntada ao que mudou depois. Seu texto ficou guardado numa nota nova, “{copy}”.",
+      "offlineTooOld": "{count, plural, one {# mudança feita} other {# mudanças feitas}} sem conexão há mais de um mês não {count, plural, one {pôde ser enviada} other {puderam ser enviadas}}."
     },
     "map": {
       "open": "Mapa",

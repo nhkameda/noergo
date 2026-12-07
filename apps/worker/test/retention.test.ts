@@ -65,6 +65,21 @@ describe.skipIf(!testDb)('retention', () => {
     expect(await count()).toBe(before - 1);
   });
 
+  it('keeps an op’s receipt for 30 days, while a browser may still resend the op', async () => {
+    const { jobs } = pools();
+    const acct = await newAccount();
+    const receipt = (opId: string, daysAgo: number) => ({ workspace_id: acct.workspaceId, op_id: opId, result: '{}', created_at: sql<Date>`now() - make_interval(days => ${daysAgo})` });
+    const [old, month, days] = [newId(), newId(), newId()];
+    await jobs
+      .insertInto('op_receipts')
+      .values([receipt(old, 31), receipt(month, 29), receipt(days, 3)])
+      .execute();
+
+    expect(await job('op-receipts').run(jobs)).toBeGreaterThanOrEqual(1);
+    const left = (await jobs.selectFrom('op_receipts').select('op_id').where('workspace_id', '=', acct.workspaceId).execute()).map((r) => r.op_id).sort();
+    expect(left).toEqual([month, days].sort());
+  });
+
   it('keeps the security log and what is on screen only as long as they are any use', async () => {
     const { jobs } = pools();
     const acct = await newAccount();

@@ -162,18 +162,36 @@ export function withFullNote(data: Data, note: NoteDto): Data {
 export interface Pending {
   opId: string;
   op: Op;
+  /** When it was queued (ms). A queue stored by an older version has none: restored, it counts as queued then. */
+  at?: number;
   local?: { body?: string };
   /** The caller handles a conflict itself (the body editor merges); no notice. */
   quiet?: boolean;
 }
 
 /**
- * Queues of several tabs as one, each in its own order (an op may need the one before it).
+ * Queues of several tabs as one. Each keeps its own order (an op may need the one before it,
+ * and a clock set back must not swap them); between queues, the op queued first goes first.
  * An op twice (the same opId) is kept once.
  */
 export function mergeQueues(...queues: ReadonlyArray<readonly Pending[]>): Pending[] {
+  const next = queues.map(() => 0);
+  const head = (i: number) => queues[i]![next[i]!];
   const seen = new Set<string>();
-  return queues.flat().filter((p) => !seen.has(p.opId) && !!seen.add(p.opId));
+  const out: Pending[] = [];
+  for (;;) {
+    let pick = -1;
+    for (let i = 0; i < queues.length; i++) {
+      const p = head(i);
+      if (p && (pick < 0 || (p.at ?? Infinity) < (head(pick)!.at ?? Infinity))) pick = i;
+    }
+    if (pick < 0) return out;
+    const p = head(pick)!;
+    next[pick] = next[pick]! + 1;
+    if (seen.has(p.opId)) continue;
+    seen.add(p.opId);
+    out.push(p);
+  }
 }
 
 const now = () => new Date().toISOString();

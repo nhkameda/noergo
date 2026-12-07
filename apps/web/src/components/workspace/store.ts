@@ -1,10 +1,12 @@
 import type { NoteDto } from '@noergo/core/dto';
 import { newId } from '@noergo/core/ids';
+import { LIMITS } from '@noergo/core/limits';
 import type { OpOutcome } from '@noergo/core/ops/execute';
 import { opSchema, type Op } from '@noergo/core/ops/schema';
+import { between } from '@noergo/core/position';
 import type { ChangeRow, NoteDetail, SearchHit, Snapshot } from '@noergo/core/read';
 import { createStore, del, get, keys, set, type UseStore } from 'idb-keyval';
-import { applyEffects, fromSnapshot, mergeQueues, toSnapshot, withFolds, withFullNote, withPending, type Data, type Pending } from './model';
+import { applyEffects, captureLane, fromSnapshot, locate, mergeQueues, notesByLane, toSnapshot, withFolds, withFullNote, withPending, type Data, type Pending } from './model';
 
 /**
  * The browser side of the sync protocol (docs/architecture.md, "Live sync"):
@@ -75,6 +77,9 @@ const MAX_BATCH_BYTES = 1_500_000;
 const MAX_BATCH_OPS = 50;
 const UNDO_DEPTH = 100;
 const CACHE_VERSION = 1;
+const DAY = 86_400_000;
+/** A restored op queued longer ago than this is not sent: its receipt may be gone (LIMITS.receiptDays). */
+const SEND_WITHIN_MS = (LIMITS.receiptDays - 1) * DAY;
 
 const jitter = (ms: number) => ms / 2 + Math.random() * (ms / 2);
 
@@ -89,6 +94,14 @@ export interface StoreSource {
 }
 
 const OWN: StoreSource = { api: '/api', cache: true, readOnly: false };
+
+/** Words the store writes into the workspace itself. Workspace hands it the catalogue's. */
+export interface StoreWords {
+  /** The title of a new note that keeps text which could not go into its own. */
+  offlineCopy: (title: string) => string;
+}
+
+const ENGLISH: StoreWords = { offlineCopy: (title) => `${title} (offline copy)` };
 
 export class WorkspaceStore {
   private confirmed: Data | null = null;
@@ -117,11 +130,14 @@ export class WorkspaceStore {
   private readonly tab = newId();
   /** Lets go of this tab's lock (held from boot until stop). */
   private unlock: (() => void) | null = null;
+  /** Ops taken from the device and not yet checked for age (checkRestored): none goes out before. */
+  private restored = new Set<string>();
 
   constructor(
     private readonly userId: string,
     private readonly onSignedOut: () => void,
     private readonly source: StoreSource = OWN,
+    private readonly words: StoreWords = ENGLISH,
   ) {}
 
   /** The prefix of every request this workspace makes ('/api' for one's own). */
@@ -209,6 +225,7 @@ export class WorkspaceStore {
         await this.adopt(idb, all);
         if (!this.running) return;
         if (snap?.v === CACHE_VERSION && !this.confirmed) this.confirmed = fromSnapshot(snap.snapshot);
+        this.checkRestored();
         this.recompute();
       } catch {
         this.idb = null; // private browsing, quota: carry on without the cache
@@ -256,7 +273,13 @@ export class WorkspaceStore {
       await whileFree(k, async () => {
         const queue = await get<Pending[]>(k, idb);
         if (Array.isArray(queue) && queue.length) {
-          this.pending = mergeQueues(queue, this.pending);
+          const now = Date.now();
+          const taken = queue.map((p) => ({ ...p, at: typeof p.at === 'number' ? p.at : now }));
+          for (const p of taken) {
+            this.restored.add(p.opId);
+            this.sent.add(p.opId); // it may have gone out before: never revised
+          }
+          this.pending = mergeQueues(taken, this.pending);
           await set(this.queueKey, this.pending, idb);
         }
         await del(k, idb);
@@ -291,6 +314,7 @@ export class WorkspaceStore {
     const snap = (await res.json()) as Snapshot & { cursor?: string };
     this.cursor = snap.cursor ?? null;
     this.confirmed = fromSnapshot(snap);
+    this.checkRestored();
     this.recompute();
     this.saveCacheSoon();
     this.openStream();
@@ -467,7 +491,7 @@ export class WorkspaceStore {
         this.notify({ tone: 'error', key: 'invalid' });
         return Promise.resolve<Outcome>({ opId, status: 'dropped' });
       }
-      accepted.push({ opId, op: parsed.data, ...(opts.local && list.length === 1 ? { local: opts.local } : {}), ...(opts.quiet ? { quiet: true } : {}) });
+      accepted.push({ opId, op: parsed.data, at: Date.now(), ...(opts.local && list.length === 1 ? { local: opts.local } : {}), ...(opts.quiet ? { quiet: true } : {}) });
       return new Promise<Outcome>((resolve) => this.waiters.set(opId, resolve));
     });
     if (!accepted.length) return outcomes;
@@ -489,11 +513,12 @@ export class WorkspaceStore {
    * the old content and drop the new one. False too for an op that is not valid.
    */
   revise(opId: string, op: Op, local?: Pending['local']): boolean {
-    const at = this.pending.findIndex((p) => p.opId === opId);
-    if (at < 0 || this.sent.has(opId)) return false;
+    const index = this.pending.findIndex((p) => p.opId === opId);
+    if (index < 0 || this.sent.has(opId)) return false;
     const parsed = opSchema.safeParse(op);
     if (!parsed.success) return false;
-    this.pending = this.pending.map((p, i) => (i === at ? { ...p, op: parsed.data, ...(local ? { local } : {}) } : p));
+    // Never sent yet, it counts as queued now: any receipt of it will be younger.
+    this.pending = this.pending.map((p, i) => (i === index ? { ...p, op: parsed.data, at: Date.now(), ...(local ? { local } : {}) } : p));
     this.recompute();
     this.saveQueue();
     return true;
@@ -535,7 +560,7 @@ export class WorkspaceStore {
   }
 
   private async flush(): Promise<void> {
-    if (this.sending || !this.running || !this.confirmed || !this.pending.length) return;
+    if (this.sending || !this.running || !this.confirmed || !this.pending.length || this.restored.size) return;
     if (!navigator.onLine) {
       this.emit({ connection: 'offline' });
       return;
@@ -599,6 +624,67 @@ export class WorkspaceStore {
     this.recompute();
     this.saveQueue();
     this.saveCacheSoon();
+  }
+
+  // ───────────────────────────── what could not be sent
+
+  /**
+   * Ops taken from the device are checked once there is a workspace to check them against,
+   * before any goes out. One queued longer ago than its receipt lives, less a day, is not
+   * sent: the server may have applied it already and kept nothing to say so, and a second
+   * time would undo what changed since. A body edit keeps its text in a copy; anything
+   * else is dropped, and one notice says how many.
+   */
+  private checkRestored() {
+    if (!this.confirmed || !this.restored.size) return;
+    const now = Date.now();
+    const old = this.pending.filter((p) => this.restored.has(p.opId) && now - (p.at ?? now) > SEND_WITHIN_MS);
+    this.restored.clear();
+    if (!old.length) return;
+    const shown = withPending(this.confirmed, this.pending);
+    const gone = new Set(old.map((p) => p.opId));
+    this.pending = this.pending.filter((p) => !gone.has(p.opId));
+    for (const opId of gone) this.sent.delete(opId);
+    const edits = old.filter(isBodyEdit);
+    const unplaced = this.keepCopies(edits.map((p) => ({ noteId: p.op.id, body: p.local.body, title: shown.notes.get(p.op.id)?.title })));
+    const dropped = old.length - edits.filter((p) => !unplaced.has(p.op.id)).length;
+    if (dropped) this.notify({ tone: 'error', key: 'offlineTooOld', values: { count: dropped } });
+    this.recompute();
+    this.saveQueue();
+  }
+
+  /**
+   * Keeps text that could not go into its note in a new note: right after it in its
+   * thought, or where capture writes when it is gone. One per note, of its newest text (an
+   * edit's text holds the earlier ones'), and a notice naming both. Returns the notes it
+   * could not keep: an empty text, or a workspace without a thought.
+   */
+  private keepCopies(orphans: readonly Orphan[]): Set<string> {
+    const unplaced = new Set<string>();
+    for (const o of new Map(orphans.map((x) => [x.noteId, x])).values()) {
+      const data = this.confirmed && withPending(this.confirmed, this.pending);
+      const where = data && locate(data, o.noteId);
+      const lane = where?.lane ?? (data && captureLane(data, null));
+      if (!data || !lane || !o.body.trim()) {
+        unplaced.add(o.noteId);
+        continue;
+      }
+      const list = notesByLane(data.notes, [lane.id]).get(lane.id) ?? [];
+      const after = where ? list[list.findIndex((n) => n.id === o.noteId) + 1] : list[0];
+      const position = where ? between(where.note.position, after?.position ?? null) : between(null, after?.position ?? null);
+      const title = (o.title ?? data.notes.get(o.noteId)?.title ?? '').trim() || firstLine(o.body);
+      const copy = this.copyTitle(title);
+      this.dispatch({ type: 'note.create', id: newId(), laneId: lane.id, title: copy, body: o.body, place: { position } });
+      this.notify({ tone: 'error', key: 'offlineCopy', values: { title, copy } });
+    }
+    return unplaced;
+  }
+
+  /** The note's title with the words that say it is a copy, within the limit. */
+  private copyTitle(title: string): string {
+    const full = this.words.offlineCopy(title);
+    const over = full.length - LIMITS.noteTitle;
+    return over > 0 ? this.words.offlineCopy(title.slice(0, Math.max(0, title.length - over)).trimEnd()) : full;
   }
 
   // ───────────────────────────── reading
@@ -667,6 +753,20 @@ function openCache(): UseStore | null {
     return null;
   }
 }
+
+/** Text that could not go into its note, and the note's title when known. */
+interface Orphan {
+  noteId: string;
+  body: string;
+  title?: string;
+}
+
+/** A body editor's save: a patch, with the text it leaves the note in. */
+const isBodyEdit = (p: Pending): p is Pending & { op: Extract<Op, { type: 'note.update' }>; local: { body: string } } =>
+  p.op.type === 'note.update' && p.op.bodyPatch !== undefined && p.local?.body !== undefined;
+
+/** A name for text whose note has no title known here: its first line. */
+const firstLine = (body: string) => (body.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 80);
 
 /** A key of `user`'s cache: the snapshot, and the queue of each tab (or the one all tabs shared before). */
 const ownKey = (key: string, user: string) => key === `snap:${user}` || key === `queue:${user}` || key.startsWith(`queue:${user}:`);

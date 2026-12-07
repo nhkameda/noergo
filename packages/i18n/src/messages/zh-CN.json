@@ -109,6 +109,7 @@
     "account": "账户",
     "import": "导入原型备份（.json）",
     "importBoardTitle": "从 Ideário 导入",
+    "offlineCopyTitle": "{title}（离线副本）",
     "notesCount": "{count} 条笔记",
     "cards": {
       "region": "以卡片显示的想法",
@@ -269,7 +270,9 @@
       "coverFailed": "图片未能保存，请重试。",
       "moveBlocked": "“{title}”连着上面不止一个点子，只能在同级点子之间换位置。",
       "mapFreed": "你手动摆放了一个点子，这张图现在是自由布局。“整理”可以重新排布。",
-      "readOnly": "这个链接只能查看。"
+      "readOnly": "这个链接只能查看。",
+      "offlineCopy": "离线时对“{title}”的修改无法与之后的改动合并。你的文字已保存到新笔记“{copy}”。",
+      "offlineTooOld": "有 {count} 项一个多月前离线时做的更改无法发送。"
     },
     "map": {
       "open": "导图",

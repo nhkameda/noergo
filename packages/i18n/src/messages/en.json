@@ -109,6 +109,7 @@
     "account": "Account",
     "import": "Import a prototype backup (.json)",
     "importBoardTitle": "Imported from Ideário",
+    "offlineCopyTitle": "{title} (offline copy)",
     "notesCount": "{count, plural, one {# note} other {# notes}}",
     "cards": {
       "region": "Thoughts as cards",
@@ -269,7 +270,9 @@
       "coverFailed": "The image could not be saved. Try again.",
       "moveBlocked": "“{title}” hangs from more than one idea above it, so it only changes place among the ideas beside it.",
       "mapFreed": "You placed an idea by hand, so this map is free now. Organise lays it out again.",
-      "readOnly": "This link only lets you look."
+      "readOnly": "This link only lets you look.",
+      "offlineCopy": "An edit to “{title}” made offline could not be merged with what changed since. Your text was kept in a new note, “{copy}”.",
+      "offlineTooOld": "{count, plural, one {# change} other {# changes}} made offline more than a month ago could not be sent."
     },
     "map": {
       "open": "Map",
