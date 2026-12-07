@@ -16,7 +16,7 @@ import { applyEffects, fromSnapshot, toSnapshot, withFolds, withFullNote, withPe
  * Ops carry an opId and are retried until the server answers; a repeated opId gets its
  * stored receipt, so a retry never applies twice. Pending ops and the last confirmed
  * state are kept in IndexedDB per user: the board opens instantly and survives being
- * offline. Signing out clears it.
+ * offline. Signing out clears it; a session that ends by itself keeps the pending ops.
  */
 
 export type Connection = 'loading' | 'live' | 'connecting' | 'offline';
@@ -248,11 +248,30 @@ export class WorkspaceStore {
 
   private onOffline = () => this.emit({ connection: 'offline' });
 
+  /**
+   * The session ended (it expired, every session was signed out, the account was blocked)
+   * or a link closed. The workspace leaves this device; the edits not sent yet stay under
+   * this person's key, and go out when they sign in here again. boot() deletes them if
+   * someone else does.
+   */
   private signedOut() {
     this.stop();
-    void this.clearCache().finally(this.onSignedOut);
+    void this.keepQueueOnly().finally(this.onSignedOut);
   }
 
+  private async keepQueueOnly() {
+    if (!this.source.cache) return;
+    const idb = this.idb ?? openCache();
+    if (!idb) return;
+    try {
+      // Written once more and awaited, so the newest queue is stored before the page leaves.
+      await Promise.all([del(`snap:${this.userId}`, idb), set(`queue:${this.userId}`, this.pending, idb)]);
+    } catch {
+      // private browsing, quota
+    }
+  }
+
+  /** Signing out on this page: nothing of the workspace stays on this device. */
   async clearCache() {
     if (!this.source.cache) return;
     const idb = this.idb ?? openCache();

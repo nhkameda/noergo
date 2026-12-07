@@ -98,6 +98,11 @@ you can derive; these you cannot. Break one only with a reason written in the co
   must not open to the internet by accident. noergo.com sets `open`.
 - Auth.js errors are classified by the documentation slug in the message (`#accessdenied`),
   because class names are minified in production.
+- Auth.js turns an error in the `jwt` callback into "no session" (and `/api/auth/session`
+  then clears the cookie). Its database check runs through `lib/session-check.ts`, so API
+  routes and `/api/auth/session` answer 500 when the database cannot be asked, never 401:
+  the browser takes a 401 for a sign-out. On a 401 the store still keeps `queue:<user>`;
+  only the sign-out button clears it, and boot() drops it for another person.
 
 ## Agents (apps/mcp)
 - oidc-provider only issues refresh tokens with `offline_access`, which Claude and ChatGPT

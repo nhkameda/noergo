@@ -144,13 +144,16 @@ export class FakeServer {
   }
 }
 
-class FakeEventSource extends EventTarget {
+export class FakeEventSource extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static readonly CLOSED = 2;
+  /** The stream opened last, for a test to send it events. */
+  static last: FakeEventSource | null = null;
   readyState = 1;
   constructor(readonly url: string) {
     super();
+    FakeEventSource.last = this;
   }
   close() {
     this.readyState = 2;
@@ -169,6 +172,7 @@ export const net = {
 export function fakeBrowser(server: FakeServer) {
   idb.clear();
   idbOpened.count = 0;
+  FakeEventSource.last = null;
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('EventSource', FakeEventSource);

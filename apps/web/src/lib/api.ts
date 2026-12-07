@@ -1,6 +1,7 @@
 import { isDomainError, type DomainErrorCode } from '@noergo/core';
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { checkedSession } from './session-check';
 
 /** HTTP status of each domain error code. */
 const STATUS: Record<DomainErrorCode, number> = {
@@ -22,9 +23,13 @@ export function apiError(code: DomainErrorCode | 'unauthenticated' | 'too_large'
   return res;
 }
 
-/** The signed-in user of an API request, or null (answer 401). */
+/**
+ * The signed-in user of an API request, or null (answer 401). When the session could not
+ * be checked (the database is unreachable) it throws SessionCheckFailed, and the route
+ * answers 500: a 401 would tell the browser the person signed out.
+ */
 export async function apiUser(): Promise<{ id: string; epoch: number } | null> {
-  const session = await auth();
+  const session = await checkedSession(() => auth());
   return session?.user?.id ? { id: session.user.id, epoch: session.user.epoch } : null;
 }
 
