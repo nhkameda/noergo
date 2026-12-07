@@ -94,6 +94,9 @@ test('an edit link lets a signed-in person change the thought, and asks the othe
   await anonymous.goto(url);
   await expect(anonymous.locator('.w-map')).toBeVisible();
   await expect(anonymous.getByRole('link', { name: 'Sign in to edit' })).toBeVisible();
+  // Signing in is the one thing asked of them: nothing else is offered next to it.
+  await expect(anonymous.getByRole('link', { name: 'Sign in to edit' })).toHaveClass(/nr-btn--primario/);
+  await expect(anonymous.getByRole('link', { name: 'Create yours' })).toHaveCount(0);
   await guest.close();
 
   // Signed in as someone else: it opens on the thought's map, and writes go through.
@@ -103,6 +106,9 @@ test('an edit link lets a signed-in person change the thought, and asks the othe
   await editor.goto(url);
   await expect(editor.locator('.w-map')).toBeVisible();
   await expect(editor.locator('.w-shared__badge')).toContainText('Can edit');
+  // Signed in, the way back to their own noergo stays a quiet button.
+  await expect(editor.getByRole('link', { name: 'My noergo' })).toHaveAttribute('href', '/en/app');
+  await expect(editor.getByRole('link', { name: 'My noergo' })).toHaveClass(/nr-btn--fantasma/);
   await expect(editor.locator('.w-map__title')).toHaveText('Inbox');
   await editor.getByRole('button', { name: 'Back to the board' }).click();
   await expect(editor.locator('.w-board-tab')).toHaveText(['Inbox']);
@@ -115,6 +121,43 @@ test('an edit link lets a signed-in person change the thought, and asks the othe
   await page.getByRole('button', { name: 'Columns' }).click();
   await expect(lane(page, 'Inbox').locator('.w-card', { hasText: 'Written by a guest' })).toBeVisible();
   await other.close();
+});
+
+test('a visitor who wants their own goes to sign in, labelled, and lands in the app with a clean address @mobile', async ({ page, browser }) => {
+  const host = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+  const owner = await host.newPage();
+  await signIn(owner, freshUser('inviter'));
+  await lane(owner, 'Inbox').getByRole('button', { name: 'Thought “Inbox”: more actions' }).click();
+  await owner.getByRole('button', { name: 'Share…' }).click();
+  const url = await makeLink(owner, 'Can view');
+  await host.close();
+
+  // This page is the visitor, without an account.
+  await page.goto(url);
+  await expect(page.locator('.w-map')).toBeVisible();
+  const create = page.getByRole('link', { name: 'Create yours' });
+  await expect(create).toHaveAttribute('href', '/en/app?ref=shared');
+  await expect(create).toHaveClass(/nr-btn--primario/);
+  // The logo still goes to the site.
+  await expect(page.locator('.w-logo')).toHaveAttribute('href', /^\/en\/?$/);
+  // Badge and button on one line, inside the window, on a phone too.
+  const badge = (await page.locator('.w-shared__badge').boundingBox())!;
+  const button = (await create.boundingBox())!;
+  expect(Math.abs(badge.y + badge.height / 2 - (button.y + button.height / 2))).toBeLessThan(2);
+  expect(button.height).toBeLessThanOrEqual(44);
+  expect(button.x + button.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+  // The app sends them to sign in, and keeps the label for after.
+  await page.context().addCookies([{ name: 'e2e_user', value: freshUser('newcomer'), url: `http://127.0.0.1:${process.env.E2E_IDP_PORT ?? 9311}` }]);
+  await create.click();
+  await page.waitForURL(/\/signin/);
+  expect(new URL(page.url()).searchParams.get('callbackUrl')).toBe('/en/app?ref=shared');
+  await page.getByRole('button', { name: /Test IdP/ }).click();
+  await page.waitForURL(/\/en\/app/);
+  await expect(page.locator('.w-gallery')).toBeVisible();
+  // Read on the server, the label leaves the address bar.
+  await expect.poll(() => new URL(page.url()).search).toBe('');
+  expect(new URL(page.url()).pathname).toBe('/en/app');
 });
 
 test('on a view link one tap on an idea opens its note, on a phone too @mobile', async ({ page, browser, hasTouch }) => {
