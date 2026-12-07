@@ -524,7 +524,7 @@ export function Workspace({
           ) : view === 'due' ? (
             <DueList data={data} />
           ) : map ? (
-            <LaneMap key={map.id} data={data} laneId={map.id} blocked={palette || !!openNoteVisible || !!customizing || !!lookingAt} onClose={closeMap} />
+            <LaneMap key={map.id} data={data} laneId={map.id} blocked={palette || !!openNoteVisible || !!customizing || !!lookingAt} covered={palette || !!customizing || !!lookingAt} onClose={closeMap} />
           ) : boardId && layout === 'cards' ? (
             <Gallery data={data} boardId={boardId} hideDone={hideDone} onOpen={revealLane} />
           ) : boardId ? (
