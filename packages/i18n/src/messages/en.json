@@ -487,7 +487,7 @@
     "noText": "No text",
     "more": "Showing the {count} most recent.",
     "restore": "Restore this version",
-    "restoreHint": "Its text goes back into the editor as an edit of yours, and ⌘Z undoes it.",
+    "restoreHint": "Its text goes back into the editor as an edit of yours, and ⌘/Ctrl + Z undoes it.",
     "isCurrent": "This is what the idea holds now.",
     "backToList": "Back to the list",
     "backToIdea": "Back to the idea"
