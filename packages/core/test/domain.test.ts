@@ -1,3 +1,4 @@
+import { diff_match_patch } from 'diff-match-patch';
 import { afterAll, describe, expect, it } from 'vitest';
 import { sql, withWorkspace } from '../src/db';
 import { newId } from '../src/ids';
@@ -191,6 +192,70 @@ describe.skipIf(!testDb)('database', () => {
       await run(a.ctx, { type: 'note.update', id, appendText: 'um' });
       const [o] = await run(a.ctx, { type: 'note.update', id, replaceText: { old: 'um', new: 'x' } });
       expect(o!.status !== 'applied' && o!.error.code).toBe('invalid');
+    });
+
+    describe('patches', () => {
+      // The editor's patches (apps/web text-sync.ts): against the body it last saw.
+      const dmp = new diff_match_patch();
+      const makePatch = (from: string, to: string) => dmp.patch_toText(dmp.patch_make(from, to));
+      const words = 'an idea keeps its place while people and agents write beside it on the board map column'.split(' ');
+      const prose = (length: number) => {
+        let s = '';
+        for (let i = 0, r = 1; s.length < length; i++) {
+          r = (r * 1103515245 + 12345) % 2 ** 31;
+          s += words[r % words.length] + (i % 17 === 16 ? '.\n' : ' ');
+        }
+        return s.slice(0, length);
+      };
+      const newNote = async (ctx: Parameters<typeof run>[0], body: string) => {
+        const lane = (await snapshot(ctx.workspaceId, pools().app)).lanes[0]!.id;
+        const id = newId();
+        await run(ctx, { type: 'note.create', id, laneId: lane, title: 'Long', body });
+        return (await getNote(ctx.workspaceId, id, pools().app)).note;
+      };
+
+      it('applies a long edit, and an edit made before an agent wrote above it', async () => {
+        const a = await newAccount();
+        const base = 'Notes from the review\n' + prose(95_000);
+        const note = await newNote(a.ctx, base);
+        const edited = base.slice(0, 40_000) + 'A sentence typed in the middle. ' + base.slice(40_000, 90_000) + base.slice(90_500);
+        applied((await run(a.ctx, { type: 'note.update', id: note.id, baseVersion: note.version, bodyPatch: makePatch(base, edited) }))[0]);
+        expect((await getNote(a.workspaceId, note.id, pools().app)).note.body).toBe(edited);
+
+        // An agent writes at the top; the person's next save is still against `edited`.
+        const agent = { ...a.ctx, actorKind: 'agent' as const };
+        applied((await run(agent, { type: 'note.update', id: note.id, replaceText: { old: 'Notes from the review\n', new: 'Agent heading.\nNotes from the review\n' } }))[0]);
+        const typed = edited.slice(0, 70_000) + 'And another one further down. ' + edited.slice(70_000);
+        applied((await run(a.ctx, { type: 'note.update', id: note.id, baseVersion: note.version + 1, bodyPatch: makePatch(edited, typed) }))[0]);
+        expect((await getNote(a.workspaceId, note.id, pools().app)).note.body).toBe('Agent heading.\n' + typed);
+      });
+
+      it('gives up quickly on hunks that are nowhere near where they say', async () => {
+        const a = await newAccount();
+        const note = await newNote(a.ctx, 'a'.repeat(LIMITS.noteBody));
+        const hunk = `@@ -99990,32 +99990,32 @@\n-${'b'.repeat(32)}\n+${'c'.repeat(32)}\n`;
+        const bodyPatch = hunk.repeat(Math.floor((LIMITS.noteBody * 2) / hunk.length));
+        const op: Op = { type: 'note.update', id: note.id, baseVersion: note.version, bodyPatch };
+        const started = performance.now();
+        const outcomes = await run(a.ctx, op, op);
+        // Searching for each of the 2,000 hunks took about a second per op.
+        expect(performance.now() - started).toBeLessThan(1000);
+        expect(outcomes.map((o) => o.status)).toEqual(['conflict', 'conflict']);
+      });
+
+      it('diffs a large deletion that differs a little from the note without stalling', async () => {
+        const a = await newAccount();
+        const n = LIMITS.noteBody - 100;
+        const note = await newNote(a.ctx, `wxyz${'a'.repeat(n)}cklmn`);
+        // The note has an extra c where the patch has an extra b: close enough to apply.
+        const bodyPatch = `@@ -1,${n + 9} +1,8 @@\n wxyz\n-b${'a'.repeat(n)}\n klmn\n`;
+        const started = performance.now();
+        const [o] = await run(a.ctx, { type: 'note.update', id: note.id, baseVersion: note.version, bodyPatch });
+        // diff-match-patch's half-match shortcut took over a second on this text.
+        expect(performance.now() - started).toBeLessThan(500);
+        applied(o);
+        expect((await getNote(a.workspaceId, note.id, pools().app)).note.body).toBe('wxyzklmn');
+      });
     });
 
     it('keeps a revision before an agent rewrites a note', async () => {
