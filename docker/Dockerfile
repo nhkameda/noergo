@@ -43,6 +43,10 @@ COPY --from=build /src/packages/core/migrations ./migrations
 COPY --from=build /src/packages/core/sql ./sql
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/noergo
 COPY LICENSE ./LICENSE
+# The version this image answers with (mcp tells it to agents): the release, or `edge` for a
+# build of main. release.yml passes it; a local build says `dev`.
+ARG NOERGO_VERSION=dev
+ENV NOERGO_VERSION=${NOERGO_VERSION}
 LABEL org.opencontainers.image.source="https://github.com/nhkameda/noergo" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.title="noergo"
