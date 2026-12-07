@@ -91,6 +91,31 @@ test('@mobile an account that is not an administrator finds no administration', 
   }
 });
 
+test('@mobile an administrator reads the funnel of accounts, and nobody else finds it', async ({ page, browser }) => {
+  await openAdmin(page);
+  await page.getByRole('link', { name: 'Overview' }).click();
+  await page.waitForURL((u) => u.pathname === '/en/admin/overview');
+
+  const steps = [/^Accounts created/, /^Changed something/, /^Came back on another day/, /^Connected an agent/, /^An agent wrote for them/];
+  for (const name of ['All accounts', 'Created in the last 30 days']) {
+    await expect(page.getByRole('region', { name }).getByRole('listitem')).toHaveText(steps);
+  }
+  // This administrator, at least: a count, and a share of it.
+  const accounts = page.getByRole('region', { name: 'All accounts' }).getByRole('listitem').first();
+  await expect(accounts).toContainText('100%');
+  expect(Number((await accounts.locator('strong').innerText()).replace(/\D/g, ''))).toBeGreaterThanOrEqual(1);
+  for (const name of ['By signup week', 'Where they came from', 'Agents']) {
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('region', { name: 'By signup week' }).getByRole('row')).toHaveCount(13);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  const theirs = await (await browser.newContext()).newPage();
+  await signIn(theirs, freshUser('plain'), 'en', { layout: 'cards' });
+  expect((await theirs.goto('/en/admin/overview'))?.status()).toBe(404);
+  await theirs.context().close();
+});
+
 test('@mobile the administration fits a phone', async ({ page }) => {
   await openAdmin(page);
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

@@ -525,6 +525,7 @@
     "title": "Administration",
     "backToApp": "Back to noergo",
     "nav": {
+      "overview": "Overview",
       "accounts": "Accounts",
       "settings": "Settings"
     },
@@ -615,6 +616,49 @@
       "saved": "Saved.",
       "invalid": "Some value is not valid: check the list (one address or @domain per line) and the quota (1 MB or more).",
       "failed": "That did not work. Reload the page and try again."
+    },
+    "overview": {
+      "lead": "Every percentage is of the accounts created. A step can be reached without the one before it: an agent can write for someone who never changed anything by hand.",
+      "all": "All accounts",
+      "recent": "Created in the last 30 days",
+      "steps": {
+        "accounts": "Accounts created",
+        "changed": "Changed something",
+        "cameBack": "Came back on another day",
+        "connected": "Connected an agent",
+        "agentWrote": "An agent wrote for them"
+      },
+      "columns": {
+        "accounts": "Accounts",
+        "changed": "Changed",
+        "cameBack": "Came back",
+        "connected": "Connected",
+        "agentWrote": "Agent wrote"
+      },
+      "weeks": {
+        "title": "By signup week",
+        "hint": "The accounts created each week, Monday to Sunday in UTC, and the steps they have reached since.",
+        "week": "Week of"
+      },
+      "refs": {
+        "title": "Where they came from",
+        "hint": "The site's links carry a label (?ref=…), and the first visit after signing up records it. Accounts from before this existed have none.",
+        "ref": "Label",
+        "none": "no label"
+      },
+      "agents": {
+        "title": "Agents",
+        "hint": "Each agent under the name it registered with. Connections revoked since still count.",
+        "agent": "Agent",
+        "connections": "Connections",
+        "accounts": "Accounts",
+        "wrote": "Connections that wrote",
+        "accountsWrote": "Accounts it wrote for",
+        "tokens": "Personal tokens",
+        "unnamed": "unnamed client",
+        "none": "No agent has been connected yet."
+      },
+      "note": "For each account, noergo keeps the first time it reached each step and the last day it opened the app, in UTC days. Nothing else about what people do is recorded, and blocked or deleted accounts are left out of every number. \"Came back\" counts only opening the app, so people who use noergo only through an agent are undercounted."
     }
   }
 }

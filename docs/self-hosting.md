@@ -33,6 +33,11 @@ account. The sign-in providers and how accounts are matched are described in
 
 An administrator finds **Administration** in the account menu (`/<language>/admin`):
 
+- **Overview**: how many accounts changed something, came back on another day, connected
+  an agent and had an agent write for them, in all and for the last 30 days, by signup
+  week, by the label of the site's link they came from (`?ref=`) and by agent. Numbers
+  only, with no one named. For it, each account keeps the first time it reached each step
+  and the last day it opened the app, and nothing else.
 - **Accounts**: search by e-mail or name; see how each one signs in, its agents and tokens;
   block and unblock it, sign it out everywhere, enable agents for it, revoke a connection.
   A blocked account cannot sign in, and its sessions, agents and tokens stop working until

@@ -3,8 +3,8 @@ import { getTranslations } from 'next-intl/server';
 import type { CSSProperties, ReactNode } from 'react';
 import { getPathname } from '@/i18n/navigation';
 
-/** The frame of the admin pages: the way back to the app, the title and the two sections. */
-export async function AdminShell({ locale, section, children }: { locale: Locale; section: 'accounts' | 'settings'; children: ReactNode }) {
+/** The frame of the admin pages: the way back to the app, the title and the three sections. */
+export async function AdminShell({ locale, section, children }: { locale: Locale; section: 'overview' | 'accounts' | 'settings'; children: ReactNode }) {
   const t = await getTranslations('admin');
   const href = (path: string) => getPathname({ href: path, locale });
   return (
@@ -17,6 +17,9 @@ export async function AdminShell({ locale, section, children }: { locale: Locale
           </a>
           <h1 className="nr-h2">{t('title')}</h1>
           <nav className="nr-visoes" aria-label={t('title')} style={{ justifySelf: 'start' }}>
+            <a href={href('/admin/overview')} aria-current={section === 'overview' ? 'page' : undefined}>
+              {t('nav.overview')}
+            </a>
             <a href={href('/admin')} aria-current={section === 'accounts' ? 'page' : undefined}>
               {t('nav.accounts')}
             </a>
