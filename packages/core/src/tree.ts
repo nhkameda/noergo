@@ -53,11 +53,19 @@ export function laneTree(rootKey: string, items: readonly TreeItem[], edges: rea
   }
   const order: string[] = [];
   const depth = new Map<string, number>();
-  const visit = (k: string, d: number) => {
-    if (depth.has(k)) return;
-    depth.set(k, d);
-    order.push(k);
-    for (const c of kids.get(k) ?? []) visit(c, d + 1);
+  // Depth first, each idea before what hangs from it. A stack, not recursion: a chain of
+  // ideas as long as anyone cares to make it must not overflow the call stack. Children go
+  // on in reverse, so they come off in column order.
+  const visit = (root: string, rootDepth: number) => {
+    const stack: [string, number][] = [[root, rootDepth]];
+    while (stack.length) {
+      const [k, d] = stack.pop()!;
+      if (depth.has(k)) continue;
+      depth.set(k, d);
+      order.push(k);
+      const cs = kids.get(k) ?? [];
+      for (let i = cs.length - 1; i >= 0; i--) stack.push([cs[i]!, d + 1]);
+    }
   };
   for (const it of items) if (!parent.has(it.key)) visit(it.key, 0);
   // What is left hangs in a loop: its first idea in column order goes to the top.

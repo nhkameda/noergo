@@ -76,6 +76,23 @@ describe('the tree of a thought', () => {
     expect(t.hidden.size).toBe(0);
     expect(t.folded.size).toBe(0);
   });
+
+  it('walks a chain of 50,000 ideas, and a loop as long, without running out of stack', () => {
+    const N = 50_000;
+    const keysOf = Array.from({ length: N }, (_, i) => `n${i}`);
+    const chain: TreeEdge[] = keysOf.slice(1).map((k, i) => ({ id: `c${String(i).padStart(6, '0')}`, from: keysOf[i]!, to: k }));
+    // Last in the column first, so nothing is found in order by accident.
+    const column = [...keysOf].reverse().map((key) => ({ key, collapsed: false }));
+    const t = laneTree(R, column, [{ id: 'a', from: R, to: 'n0' }, ...chain]);
+    expect(t.order).toEqual(keysOf);
+    expect(t.depth.get(`n${N - 1}`)).toBe(N - 1);
+    expect(t.below('n0')).toHaveLength(N - 1);
+    // Closed into a loop, nothing hangs from the centre: the first idea in the column starts it.
+    const loop = laneTree(R, column, [...chain, { id: 'd', from: keysOf[N - 1]!, to: 'n0' }]);
+    expect(loop.order[0]).toBe(`n${N - 1}`);
+    expect(loop.depth.get(`n${N - 2}`)).toBe(N - 1);
+    expect(loop.order).toHaveLength(N);
+  });
 });
 
 describe('levels on show', () => {
