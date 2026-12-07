@@ -35,3 +35,16 @@ updates:
       # Node majors move together with the runtime of the servers, not on their own.
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+  # The images named in compose.yml (PostgreSQL, Caddy) are another ecosystem than the
+  # Dockerfile's: without this entry their digests are never proposed.
+  - package-ecosystem: docker-compose
+    directory: /docker
+    schedule:
+      interval: weekly
+    ignore:
+      # A PostgreSQL major needs a dump and a restore: it is a migration, not a bump.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      # Caddy 3 would be a new configuration format to read first.
+      - dependency-name: caddy
+        update-types: ["version-update:semver-major"]
