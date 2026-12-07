@@ -119,6 +119,12 @@ you can derive; these you cannot. Break one only with a reason written in the co
   approves on its own, and returning nothing makes the resume ask for consent forever.
   A read-only answer must `reject` `notes:write` (OIDC and resource scope) or the provider
   asks again, because those scopes are registered provider scopes.
+- The consent answers every scope the client asked for, given or refused (`interaction.ts`).
+  One left unanswered makes oidc-provider show the consent page again after each Allow, and
+  no code is ever issued. Claude and ChatGPT ask for all of `scopes_supported`, where the
+  provider lists `openid` by itself: until December 2026 that kept both from connecting.
+  `openid` is given when asked (refused, the request ends in `access_denied`); its ID token
+  carries `sub` and nothing about the person.
 - A replayed refresh token makes oidc-provider revoke the grant (`grant.revoked`); the
   connection ends with it and the event is logged high. Do not add a reuse grace period
   without a reason in the commit.
