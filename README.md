@@ -18,7 +18,9 @@ Talk to ChatGPT, Claude or Grok and watch the mind map draw itself.</p>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/nhkameda/noergo" alt="License: AGPL-3.0"></a>
 </p>
 
-<p align="center"><a href="https://noergo.com/demo"><img src="docs/img/map-en.png" alt="A mind map called “Launch the newsletter”: five branches in five colours around the centre, every idea written by an agent" width="920"></a></p>
+<p align="center"><a href="https://noergo.com/demo"><img src="docs/img/map-en.gif" alt="A mind map called “Launch the newsletter” growing on screen: an agent writes each idea and five branches in five colours spread from the centre" width="920"></a></p>
+
+<p align="center"><sub>Recorded from the real app while an agent writes over MCP. <a href="https://noergo.com/demo">Open this map</a> · <a href="https://noergo.com/assets/filme/noergo-en.mp4">Watch the 36-second video</a> (with sound)</sub></p>
 
 ## What it is
 
@@ -31,6 +33,7 @@ looked at three ways, and it is the same content in all of them.
 
 | Columns | Cards | Mind map |
 |---|---|---|
+| <img src="docs/img/columns-en.png" alt="A board in the Columns view: four coloured columns, each idea a card" width="290"> | <img src="docs/img/cards-en.png" alt="The same board in the Cards view: four tiles with their covers" width="290"> | <img src="docs/img/mindmap-en.png" alt="The thought “Launch the newsletter” as a mind map" width="290"> |
 | Each thought is a column and each idea a card you drag. | Each thought is a tile with its cover and colour. | The thought sits in the middle and its ideas branch out. |
 
 What an agent writes carries its name, shows up highlighted as it arrives, and can be
