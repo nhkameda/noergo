@@ -179,7 +179,9 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     req.headers.host = ISSUER.host;
     req.headers['x-forwarded-proto'] = ISSUER.protocol.slice(0, -1);
     delete req.headers['x-forwarded-host'];
-    if (path === '/oauth/register' && req.method === 'POST') return register(req, res);
+    // oidc-provider matches its routes ignoring case and a trailing slash: every spelling of
+    // the registration endpoint goes through register(), with its limit and body cap.
+    if (path.toLowerCase().replace(/\/+$/, '') === '/oauth/register' && req.method === 'POST') return register(req, res);
     // RFC 8414 metadata is the OpenID discovery document; the issuer has no path.
     if (path === '/.well-known/oauth-authorization-server') req.url = `/.well-known/openid-configuration${url?.search ?? ''}`;
     return oauth(req, res);
@@ -188,7 +190,8 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   return json(res, 404, { error: 'not_found' });
 }
 
-const server = createServer((req, res) => {
+/** Exported for the HTTP tests, which listen on a free port (MCP_PORT=0). */
+export const server = createServer((req, res) => {
   route(req, res).catch((e: unknown) => {
     // One JSON line: the method and the path come from the request, and a raw line break in
     // them would forge a log entry.
