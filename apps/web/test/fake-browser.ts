@@ -1,3 +1,4 @@
+import type { Pending } from '@/components/workspace/model';
 import type { NoteDto } from '@noergo/core/dto';
 import type { OpOutcome } from '@noergo/core/ops/execute';
 import type { Op } from '@noergo/core/ops/schema';
@@ -168,17 +169,60 @@ export const net = {
   },
 };
 
-/** A browser around `server`, empty IndexedDB. */
-export function fakeBrowser(server: FakeServer) {
+type LockCallback = (lock: { name: string; mode: 'exclusive' } | null) => unknown;
+
+/**
+ * navigator.locks, exclusive mode only, shared by every store of a test as by the tabs of
+ * one browser. A lock is held until its callback's promise settles; waiting requests get it
+ * in turn; one with ifAvailable gets null at once while it is held.
+ */
+export class FakeLocks {
+  readonly held = new Set<string>();
+  private waiting = new Map<string, Array<() => void>>();
+
+  request(name: string, a: { ifAvailable?: boolean } | LockCallback, b?: LockCallback): Promise<unknown> {
+    const options = typeof a === 'function' ? {} : a;
+    const callback = (typeof a === 'function' ? a : b)!;
+    if (!this.held.has(name)) return this.grant(name, callback);
+    if (options.ifAvailable) return Promise.resolve().then(() => callback(null));
+    return new Promise((resolve, reject) => {
+      const queue = this.waiting.get(name) ?? [];
+      queue.push(() => this.grant(name, callback).then(resolve, reject));
+      this.waiting.set(name, queue);
+    });
+  }
+
+  private async grant(name: string, callback: LockCallback): Promise<unknown> {
+    this.held.add(name);
+    try {
+      return await callback({ name, mode: 'exclusive' });
+    } finally {
+      const next = this.waiting.get(name)?.shift();
+      if (next) next();
+      else this.held.delete(name);
+    }
+  }
+}
+
+/** A browser around `server`, empty IndexedDB; with Web Locks unless `locks` is false. */
+export function fakeBrowser(server: FakeServer, { locks = true }: { locks?: boolean } = {}) {
   idb.clear();
   idbOpened.count = 0;
   FakeEventSource.last = null;
   vi.stubGlobal('window', new EventTarget());
-  vi.stubGlobal('navigator', { onLine: true });
+  vi.stubGlobal('navigator', { onLine: true, ...(locks ? { locks: new FakeLocks() } : {}) });
   vi.stubGlobal('EventSource', FakeEventSource);
   vi.stubGlobal('indexedDB', {});
   vi.stubGlobal('fetch', server.fetch);
 }
+
+/** The ops kept on the device for `user`: every tab's queue, and the one shared before tabs had their own. */
+export function queuedOn(user = 'u1'): Pending[] {
+  return [...idb].filter(([k]) => k === `queue:${user}` || k.startsWith(`queue:${user}:`)).flatMap(([, v]) => v as Pending[]);
+}
+
+/** The keys of `user`'s queues in IndexedDB. */
+export const queueKeys = (user = 'u1') => [...idb.keys()].filter((k) => k === `queue:${user}` || k.startsWith(`queue:${user}:`));
 
 /** Lets promises, IndexedDB and fetch run until `done` holds. */
 export async function until(done: () => boolean, what = 'condition') {
