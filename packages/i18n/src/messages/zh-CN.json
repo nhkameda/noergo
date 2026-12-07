@@ -786,5 +786,54 @@
       },
       "note": "为了算出这些数字，每个账号只记下各步骤第一次发生的时间，以及最后一次打开应用的日期，都按 UTC 日计，别的不记。已停用或已删除的账号不计入任何数字。“另一天又回来”只统计打开应用，所以只通过智能体使用的人会被少算。"
     }
+  },
+  "trash": {
+    "menu": "回收站",
+    "title": "回收站",
+    "intro": "你或智能体删除的内容会在这里保留 {days} 天，期间随时可以恢复，过后将被永久删除。",
+    "close": "关闭",
+    "loading": "正在打开回收站…",
+    "failed": "无法打开回收站。请检查网络后重试。",
+    "retry": "重试",
+    "empty": "回收站是空的。你或智能体删除的看板、想法和点子会在这里保留 {days} 天，期间随时可以恢复。",
+    "more": "这里只列出最近删除的 {count} 项。",
+    "kind": {
+      "board": "看板",
+      "lane": "想法",
+      "note": "点子"
+    },
+    "untitled": {
+      "board": "未命名看板",
+      "lane": "未命名想法",
+      "note": "未命名点子",
+      "picture": "图片"
+    },
+    "where": {
+      "note": "位于看板“{board}”的想法“{thought}”",
+      "lane": "位于看板“{board}”"
+    },
+    "by": "<who>{name}</who> {when}删除",
+    "byYou": "你{when}删除",
+    "byNobody": "{when}删除",
+    "daysLeft": "{count, plural, =0 {今天将被永久删除} other {还剩 # 天}}",
+    "contains": {
+      "lane": "{count, plural, =0 {其中没有点子} other {将连同 # 个点子一起恢复}}",
+      "board": "{count, plural, =0 {其中没有想法} other {将连同 # 个想法一起恢复}}"
+    },
+    "restore": "恢复",
+    "restoreLabel": "恢复“{title}”",
+    "restoring": "正在恢复…",
+    "blocked": {
+      "lane": "请先恢复它所在的想法。",
+      "board": "请先恢复它所在的看板。"
+    },
+    "restored": {
+      "note": "“{title}”已回到看板“{board}”的想法“{thought}”中。",
+      "lane": "“{title}”已回到看板“{board}”。",
+      "board": "看板“{title}”已恢复。"
+    },
+    "show": "查看",
+    "restoreFailed": "无法恢复“{title}”，请稍后重试。",
+    "gone": "“{title}”已不在回收站中。"
   }
 }

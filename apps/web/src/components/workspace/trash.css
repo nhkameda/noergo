@@ -1,0 +1,66 @@
+/* ---------- the trash (TrashPanel.tsx) ---------- */
+.w-trash {
+  width: min(680px, calc(100vw - 2 * var(--nr-space-4)));
+  max-width: none;
+  max-height: min(80vh, 760px);
+  margin: 10vh auto auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nr-text);
+  overflow: visible;
+}
+.w-trash::backdrop { background: color-mix(in srgb, var(--nr-canvas) 72%, transparent); backdrop-filter: blur(2px); }
+.w-trash__box { display: flex; flex-direction: column; max-height: min(80vh, 760px); overflow: hidden; border-radius: var(--nr-radius-xl); background: var(--nr-surface); box-shadow: var(--nr-shadow-3); }
+
+.w-trash__top { display: flex; align-items: flex-start; gap: var(--nr-space-3); padding: var(--nr-space-4) var(--nr-space-4) var(--nr-space-3) var(--nr-space-5); border-bottom: 1px solid var(--nr-border); }
+.w-trash__heading { flex: 1; min-width: 0; }
+.w-trash__title { margin: 0; font: var(--nr-weight-bold) var(--nr-text-lg) / 1.25 var(--nr-font-ui); }
+.w-trash__intro { margin: var(--nr-space-1) 0 0; color: var(--nr-text-muted); font-size: var(--nr-text-sm); line-height: 1.45; text-wrap: pretty; }
+
+.w-trash__said:empty { display: none; }
+.w-trash__notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--nr-space-2); margin: 0; padding: var(--nr-space-2) var(--nr-space-5); background: var(--nr-fill-hover); font-size: var(--nr-text-sm); line-height: 1.4; }
+.w-trash__notice[data-tone="error"] { color: var(--nr-danger-text); }
+
+.w-trash__state { display: grid; justify-items: center; gap: var(--nr-space-3); margin: 0; padding: var(--nr-space-8) var(--nr-space-6); color: var(--nr-text-muted); text-align: center; text-wrap: pretty; }
+.w-trash__state p { margin: 0; }
+
+.w-trash__list { margin: 0; padding: var(--nr-space-2); list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.w-trash__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon body act";
+  align-items: center;
+  gap: var(--nr-space-1) var(--nr-space-3);
+  padding: var(--nr-space-3);
+  border-radius: var(--nr-radius-md);
+}
+.w-trash__item + .w-trash__item { border-top: 1px solid var(--nr-border); border-top-left-radius: 0; border-top-right-radius: 0; }
+.w-trash__icon { grid-area: icon; align-self: start; display: inline-flex; padding-top: 2px; color: var(--nr-text-muted); }
+.w-trash__body { grid-area: body; display: grid; gap: 2px; min-width: 0; }
+.w-trash__name { display: flex; align-items: baseline; gap: var(--nr-space-2); min-width: 0; margin: 0; }
+.w-trash__kind { flex: none; color: var(--nr-text-subtle); font-size: var(--nr-text-xs); font-weight: var(--nr-weight-semibold); text-transform: uppercase; letter-spacing: 0.04em; }
+.w-trash__label { min-width: 0; overflow: hidden; font-weight: var(--nr-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.w-trash__label[data-untitled] { color: var(--nr-text-muted); font-style: italic; font-weight: var(--nr-weight-medium); }
+.w-trash__where { margin: 0; overflow: hidden; color: var(--nr-text-muted); font-size: var(--nr-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.w-trash__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--nr-space-3); margin: 0; color: var(--nr-text-subtle); font-size: var(--nr-text-xs); line-height: 1.6; }
+
+/* An agent's name in its colour, as on the board; a person's stays in the text colour. */
+.w-trash__who { font-weight: var(--nr-weight-semibold); color: var(--nr-text-muted); }
+.w-trash__who[data-agent] { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 2px; border-radius: 999px; background: var(--nr-agent-tint); color: var(--nr-agent-text); }
+.w-trash__avatar { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; background: var(--nr-agent-fill); color: #fff; font-size: 10px; line-height: 1; }
+
+.w-trash__act { grid-area: act; justify-self: end; }
+.w-trash__act .nr-btn { min-height: 36px; }
+.w-trash__blocked { max-width: 16ch; margin: 0; color: var(--nr-text-muted); font-size: var(--nr-text-xs); line-height: 1.35; text-align: end; text-wrap: pretty; }
+
+.w-trash__more { margin: 0; padding: var(--nr-space-2) var(--nr-space-5) var(--nr-space-3); border-top: 1px solid var(--nr-border); color: var(--nr-text-subtle); font-size: var(--nr-text-xs); }
+
+/* A phone: the button goes under the text, on the right, and the panel uses the height. */
+@media (max-width: 560px) {
+  .w-trash { margin-top: var(--nr-space-4); max-height: calc(100dvh - 2 * var(--nr-space-4)); }
+  .w-trash__box { max-height: calc(100dvh - 2 * var(--nr-space-4)); }
+  .w-trash__item { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon body" ". act"; }
+  .w-trash__blocked { max-width: none; }
+  .w-trash__act .nr-btn { min-height: 44px; }
+}

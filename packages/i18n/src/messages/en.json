@@ -786,5 +786,54 @@
       },
       "note": "For these numbers, each account keeps the first time it reached each step and the last day it opened the app, in UTC days, and nothing else. Blocked or deleted accounts are left out of every number. \"Came back\" counts only opening the app, so people who use noergo only through an agent are undercounted."
     }
+  },
+  "trash": {
+    "menu": "Trash",
+    "title": "Trash",
+    "intro": "What you or an agent remove waits here {days} days. Bring it back before then; after that it is gone for good.",
+    "close": "Close",
+    "loading": "Opening the trash…",
+    "failed": "Could not open the trash. Check your connection and try again.",
+    "retry": "Try again",
+    "empty": "The trash is empty. When you or an agent remove a board, a thought or an idea, it waits here {days} days so you can bring it back.",
+    "more": "Only the {count} most recently removed are listed here.",
+    "kind": {
+      "board": "Board",
+      "lane": "Thought",
+      "note": "Idea"
+    },
+    "untitled": {
+      "board": "Untitled board",
+      "lane": "Untitled thought",
+      "note": "Untitled idea",
+      "picture": "Picture"
+    },
+    "where": {
+      "note": "In {thought}, on {board}",
+      "lane": "On {board}"
+    },
+    "by": "Removed by <who>{name}</who>, {when}",
+    "byYou": "Removed by you, {when}",
+    "byNobody": "Removed {when}",
+    "daysLeft": "{count, plural, =0 {Goes today} one {# day left} other {# days left}}",
+    "contains": {
+      "lane": "{count, plural, =0 {No ideas in it} one {Comes back with # idea} other {Comes back with # ideas}}",
+      "board": "{count, plural, =0 {No thoughts on it} one {Comes back with # thought} other {Comes back with # thoughts}}"
+    },
+    "restore": "Restore",
+    "restoreLabel": "Restore “{title}”",
+    "restoring": "Restoring…",
+    "blocked": {
+      "lane": "Restore its thought first.",
+      "board": "Restore its board first."
+    },
+    "restored": {
+      "note": "“{title}” is back in {thought}, on {board}.",
+      "lane": "“{title}” is back on {board}.",
+      "board": "“{title}” is back with your boards."
+    },
+    "show": "Show",
+    "restoreFailed": "Could not restore “{title}”. Try again in a moment.",
+    "gone": "“{title}” is no longer in the trash."
   }
 }
