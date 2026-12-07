@@ -35,7 +35,8 @@ An administrator finds **Administration** in the account menu (`/<language>/admi
 
 - **Overview**: how many accounts changed something, came back on another day, connected
   an agent and had an agent write for them, in all and for the last 30 days, by signup
-  week, by the label of the site's link they came from (`?ref=`) and by agent. Numbers
+  week, by the label of the link they came from (`?ref=` on a link to the app or on a
+  shared link; a shared link without one counts as `shared`) and by agent. Numbers
   only, with no one named. For it, each account keeps the first time it reached each step
   and the last day it opened the app, and nothing else.
 - **Accounts**: search by e-mail or name; see how each one signs in, its agents and tokens;

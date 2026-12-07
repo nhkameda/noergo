@@ -381,7 +381,7 @@
       "button": "开始使用：已完成 {done}/{total} 步",
       "progress": "{done}/{total}",
       "progressShort": "{done}/{total}",
-      "lead": "三步，看智能体在你的白板上写字。",
+      "lead": "三步，看智能体在你的看板上动笔。",
       "map": {
         "title": "打开一张思维导图",
         "hint": "你的笔记，画成一棵树。",

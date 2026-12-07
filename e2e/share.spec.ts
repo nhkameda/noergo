@@ -147,6 +147,12 @@ test('a visitor who wants their own goes to sign in, labelled, and lands in the 
   expect(button.height).toBeLessThanOrEqual(44);
   expect(button.x + button.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
+  // A link handed out with a label of its own keeps it; what is not a label is "shared".
+  await page.goto(`${url}?ref=demo`);
+  await expect(create).toHaveAttribute('href', '/en/app?ref=demo');
+  await page.goto(`${url}?ref=%3Cb%3E`);
+  await expect(create).toHaveAttribute('href', '/en/app?ref=shared');
+
   // The app sends them to sign in, and keeps the label for after.
   await page.context().addCookies([{ name: 'e2e_user', value: freshUser('newcomer'), url: `http://127.0.0.1:${process.env.E2E_IDP_PORT ?? 9311}` }]);
   await create.click();
