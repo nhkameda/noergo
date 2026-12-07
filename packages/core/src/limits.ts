@@ -46,7 +46,8 @@ export const LIMITS = {
    * How long the server keeps an op's receipt, its only guard against applying an op twice
    * (a retry answers from it). A browser resends what it never saw answered, after a reload
    * or a long time offline too; after a reload it sends nothing queued longer ago than this
-   * less a day (web store.ts). Shorten one only with the other.
+   * less a day (web store.ts), except creates, which an id already held refuses. Shorten
+   * one only with the other.
    */
   receiptDays: 30,
   trashDays: 30,

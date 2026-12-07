@@ -38,7 +38,8 @@ you can derive; these you cannot. Break one only with a reason written in the co
 - An op's receipt (`op_receipts`) is the only guard against applying it twice, and a browser
   resends what it queued up to `LIMITS.receiptDays` less a day ago (web `store.ts`, after a
   reload or weeks offline). Receipts shorter than that apply an old queue a second time over
-  newer state: change the two together.
+  newer state: change the two together. Creates are resent at any age, because an id
+  already held is refused: a new kind of op goes out old only if a second time is harmless.
 - Agents never hard-delete. Delete is the trash (30 days); a revision is cut before every
   agent write to a note.
 - Only the worker hard-deletes: `purgeTrash` (`trash.ts`) removes what has been in the trash

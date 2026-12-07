@@ -46,7 +46,7 @@ in its own transaction:
 1. lock the workspace row;
 2. if the `opId` was seen, return the stored result (idempotent retries; receipts are kept
    30 days, and after a reload a browser resends nothing it queued longer ago than that,
-   less a day);
+   less a day, except creates, which an id already in use refuses);
 3. apply it, with per-entity versions;
 4. if anything changed: `seq = seq + 1`, append to `changes`, `pg_notify`;
 5. commit.

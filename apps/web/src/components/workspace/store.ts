@@ -78,8 +78,11 @@ const MAX_BATCH_OPS = 50;
 const UNDO_DEPTH = 100;
 const CACHE_VERSION = 1;
 const DAY = 86_400_000;
-/** A restored op queued longer ago than this is not sent: its receipt may be gone (LIMITS.receiptDays). */
+/** A restored op queued longer ago than this is not sent, unless it creates: its receipt may be gone (LIMITS.receiptDays). */
 const SEND_WITHIN_MS = (LIMITS.receiptDays - 1) * DAY;
+
+/** Notices that say where someone's text went: two sentences, read once, so they stay longer. */
+const SLOW_READS = new Set<string>(['offlineCopy', 'offlineTooOld']);
 
 const jitter = (ms: number) => ms / 2 + Math.random() * (ms / 2);
 
@@ -647,7 +650,9 @@ export class WorkspaceStore {
    * before any goes out. One queued longer ago than its receipt lives, less a day, is not
    * sent: the server may have applied it already and kept nothing to say so, and a second
    * time would undo what changed since. A body edit keeps its text in a copy; anything
-   * else is dropped, and one notice says how many.
+   * else is dropped, and one notice says how many. A create goes out whatever its age: it
+   * carries its own id and the server refuses an id it holds, so a second time changes
+   * nothing, and what someone captured offline is never thrown away.
    */
   private checkRestored() {
     if (!this.confirmed || !this.restored.size) return;
@@ -659,7 +664,7 @@ export class WorkspaceStore {
       const title = shown.notes.get(p.op.id)?.title;
       if (title !== undefined) this.titles.set(p.op.id, title);
     }
-    const old = restored.filter((p) => now - (p.at ?? now) > SEND_WITHIN_MS);
+    const old = restored.filter((p) => !isCreate(p) && now - (p.at ?? now) > SEND_WITHIN_MS);
     if (!old.length) return;
     const gone = new Set(old.map((p) => p.opId));
     this.pending = this.pending.filter((p) => !gone.has(p.opId));
@@ -741,7 +746,7 @@ export class WorkspaceStore {
   notify(n: Omit<Notice, 'id'>) {
     const notice = { ...n, id: ++this.noticeSeq };
     this.emit({ notices: [...this.state.notices.slice(-3), notice] });
-    this.later(() => this.dismiss(notice.id), n.undo ? 8000 : 5000);
+    this.later(() => this.dismiss(notice.id), n.undo ? 8000 : SLOW_READS.has(n.key) ? 20_000 : 5000);
   }
 
   dismiss(id: number) {
@@ -783,6 +788,9 @@ interface Orphan {
 /** A body editor's save: a patch, with the text it leaves the note in. */
 const isBodyEdit = (p: Pending): p is Pending & { op: Extract<Op, { type: 'note.update' }>; local: { body: string } } =>
   p.op.type === 'note.update' && p.op.bodyPatch !== undefined && p.local?.body !== undefined;
+
+/** Something new with an id of its own: sent twice, the second is refused ("id already in use"). */
+const isCreate = (p: Pending) => p.op.type.endsWith('.create');
 
 /** A name for text whose note has no title known here: its first line. */
 const firstLine = (body: string) => (body.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 80);
