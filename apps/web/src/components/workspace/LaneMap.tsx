@@ -30,6 +30,7 @@ import {
   keyOf,
   laneMap,
   lerpView,
+  mayFollow,
   NODE_DEFAULT,
   ROUTES,
   SHAPES,
@@ -211,7 +212,7 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
   const agentMarks = useAgentMarks();
   const follow = FOLLOW_AGENT.use() === 'on';
   const agentSeen = useAgentSeen();
-  /** When the person last moved the map (event time): the camera never follows an agent against their hand. */
+  /** When the person last touched or let go of the map (event time): the camera never follows an agent against their hand. */
   const touched = useRef(-Infinity);
   const followed = useRef(0);
   /** Where the nodes laid out from the tree were last drawn, and the frame a reflow is at. */
@@ -356,8 +357,8 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
     animateView({ ...v, x: w / 2 - p.x * v.z, y: (h - 70) / 2 - p.y * v.z });
   };
 
-  // Follow the agent: the newest idea it added, if off screen, comes into view, unless the
-  // person moved the map in the last few seconds. Focus never moves.
+  // Follow the agent: the newest idea it added, if off screen, comes into view, unless a hand
+  // is on the map or left it in the last few seconds. Focus never moves.
   useEffect(() => {
     let newest: { key: NodeKey; at: number } | null = null;
     for (const n of map?.nodes ?? []) {
@@ -367,7 +368,7 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
     if (!newest) return;
     followed.current = newest.at;
     const b = boxes.get(newest.key);
-    if (follow && b && performance.now() - touched.current > 5000) reveal(b);
+    if (follow && b && mayFollow(performance.now(), touched.current, !!gesture.current || pointers.current.size > 0)) reveal(b);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on new marks only; boxes is read as of now
   }, [agentMarks, map, follow]);
 
@@ -961,6 +962,8 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    // Letting go starts the rest the camera waits for before it follows an agent again.
+    touched.current = e.timeStamp;
     pointers.current.delete(e.pointerId);
     const g = gesture.current;
     if (!g) return;
