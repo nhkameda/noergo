@@ -119,6 +119,7 @@ const PEEK_MS = 450;
 const PEEK_W = 320;
 const PEEK_ROOM = 200;
 
+const selKeyOf = (s: Sel) => `${s.nodes.join(' ')}|${s.edge ?? ''}`;
 const refOf = (k: NodeKey) => {
   const i = k.indexOf(':');
   return { kind: k.slice(0, i) as 'note' | 'lane', id: k.slice(i + 1) };
@@ -242,9 +243,14 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
   const ghostColor = ghost?.style.color ?? null;
 
   // Another idea or link chosen: a note opened from the panel gives way to it, as in the column.
-  const selKey = `${sel.nodes.join(' ')}|${sel.edge ?? ''}`;
+  // Not the note a tap opened on a link that only shows: the tap chose its idea in the same
+  // event, and this runs after it.
+  const selKey = selKeyOf(sel);
+  const openedWith = useRef<string | null>(null);
   useEffect(() => {
-    dismissNote();
+    const keep = openedWith.current === selKey;
+    openedWith.current = null;
+    if (!keep) dismissNote();
   }, [selKey, dismissNote]);
 
   const boxes = useMemo(() => {
@@ -958,10 +964,13 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
         setPanning(false);
         if (!g.moved && !cancelled) {
           const tapped = g.tap ? byKey.get(g.tap)?.note : undefined;
-          setSel(g.tap ? { nodes: [g.tap], edge: null } : NONE);
+          const next: Sel = g.tap ? { nodes: [g.tap], edge: null } : NONE;
+          setSel(next);
           setLabelEdit(null);
-          if (tapped) openNote(tapped.id);
-          else dismissNote();
+          if (tapped) {
+            openedWith.current = selKeyOf(next);
+            openNote(tapped.id);
+          } else dismissNote();
         }
         return;
       case 'move':
