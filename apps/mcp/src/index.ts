@@ -17,7 +17,7 @@ import { createProvider, SCOPES } from './oauth/provider';
  */
 const provider = createProvider();
 const oauth = provider.callback();
-const VERSION = process.env.NOERGO_VERSION ?? '0.1.0';
+const VERSION = process.env.NOERGO_VERSION || 'dev';
 
 const ISSUER = new URL(PUBLIC_URL);
 const PRM_PATH = '/.well-known/oauth-protected-resource';

@@ -4,8 +4,9 @@ noergo is AGPL-3.0: you can run it on your own server, for yourself or your orga
 A self-hosted instance has every feature, including AI agents over MCP: noergo has no
 plans and nothing to pay.
 
-> **Status:** pre-release. The image builds from `main` (`ghcr.io/nhkameda/noergo:edge`);
-> pin a version tag once releases exist.
+Releases are listed on [GitHub](https://github.com/nhkameda/noergo/releases). Each one is
+an image, `ghcr.io/nhkameda/noergo:<version>` (amd64 and arm64); `latest` is the newest
+release and `edge` follows `main`.
 
 ## Requirements
 
@@ -56,15 +57,15 @@ Leave out `--profile caddy` and route, on one host name:
 
 ## Updates
 
-A new version is a new commit on `main`: the `edge` image follows it a few minutes later.
-`NOERGO_VERSION` in `docker/.env` must be `edge` until releases exist. An `.env` copied
-before 22 October 2026 says `latest`, a tag that was never published (the pull fails with
-`manifest unknown`); change it to `edge`.
+`NOERGO_VERSION` in `docker/.env` says which image runs: `latest` (the newest release), a
+version such as `0.1.0` (you update when you change it), or `edge` (every commit on
+`main`, a few minutes after it lands). The first release is 0.1.0, of December 2026; an
+`.env` from before it says `edge` and keeps working.
 
 From the directory you cloned, after a [backup](#backups):
 
 ```sh
-grep NOERGO_VERSION docker/.env    # edge
+grep NOERGO_VERSION docker/.env    # latest, a version, or edge
 git pull
 docker compose -f docker/compose.yml --env-file docker/.env pull
 docker compose -f docker/compose.yml --env-file docker/.env up -d

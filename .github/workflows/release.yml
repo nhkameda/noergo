@@ -1,6 +1,7 @@
 name: release
 
-# Publishes ghcr.io/nhkameda/noergo: `edge` from main, semver tags from v* tags.
+# Publishes ghcr.io/nhkameda/noergo: `edge` from main; a v* tag publishes that version,
+# `latest`, and a GitHub release.
 # Every image carries an SBOM and a signed build-provenance attestation:
 #   gh attestation verify oci://ghcr.io/nhkameda/noergo:<tag> --owner nhkameda
 
@@ -54,6 +55,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NOERGO_VERSION=${{ steps.meta.outputs.version }}
           sbom: true
           provenance: mode=max
           cache-from: type=gha
@@ -63,3 +66,20 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  # A version tag also becomes a GitHub release, once its image is published. CI does not
+  # run on tags: tag a commit of main whose checks are green.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --notes "Image: \`ghcr.io/$GITHUB_REPOSITORY:${TAG#v}\` (amd64 and arm64, with an SBOM and signed build provenance). Updating a self-hosted instance: [docs/self-hosting.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/self-hosting.md#updates)."
