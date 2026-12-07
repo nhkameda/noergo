@@ -13,6 +13,7 @@ export * from './position';
 export * from './rate-limit';
 export * from './read';
 export * from './redact';
+export * from './revisions';
 export * from './settings';
 export * from './shares';
 export * from './workspace';
