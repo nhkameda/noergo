@@ -95,6 +95,31 @@ test('search finds notes by title and body', async ({ page }) => {
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Title' })).toHaveValue('Mind map');
 });
 
+test('the palette offers to connect an agent after the boards, finds it by its words in each language, and goes there', async ({ page }) => {
+  await signIn(page, freshUser('palette'));
+  await page.keyboard.press('Meta+k');
+  const box = page.getByRole('combobox', { name: 'Search' });
+  const action = (name: string) => page.getByRole('option', { name, exact: true });
+  // An empty query lists the boards, then the action.
+  await expect(page.getByRole('option')).toHaveText(['My projects', 'Connect an agent']);
+  await box.fill('agent');
+  await expect(action('Connect an agent')).toBeVisible();
+  await box.fill('whiteboard');
+  await expect(action('Connect an agent')).toHaveCount(0);
+  await box.fill('AGENT');
+  await action('Connect an agent').click();
+  await page.waitForURL(/\/en\/agents$/);
+
+  for (const [locale, query, name] of [['pt', 'conectar', 'Conectar um agente'], ['zh', '智能体', '连接智能体']] as const) {
+    await page.goto(`/${locale}/app`);
+    await expect(page.locator('.w-board')).toBeVisible();
+    await page.keyboard.press('Meta+k');
+    await page.getByRole('combobox').fill(query);
+    await expect(action(name)).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('the workspace speaks Chinese', async ({ page }) => {
   await signIn(page, freshUser('hui'), 'zh');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');

@@ -130,6 +130,10 @@ test('a shared page has no first steps, for a visitor or for someone signed in',
   await expect(visitor.locator('.w-map')).toBeVisible();
   await expect(visitor.locator('.w-shared')).toBeVisible();
   await expect(visitor.locator('.w-steps')).toHaveCount(0);
+  // Nor does its palette offer to connect an agent.
+  await visitor.keyboard.press('Meta+k');
+  await visitor.getByRole('combobox', { name: 'Search' }).fill('agent');
+  await expect(visitor.getByRole('option', { name: 'Connect an agent', exact: true })).toHaveCount(0);
   await guest.close();
 
   // The owner, on their own link: the shared page is not their workspace.

@@ -5,17 +5,22 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BoardGlyph } from './BoardLook';
 import { isComposing, useWorkspace } from './context';
-import { IconBoard, IconNote, IconSearch } from './icons';
+import { IconBoard, IconLink, IconNote, IconSearch } from './icons';
 import { boardsOf, fold, localSearch, locate, type Data } from './model';
 
-type Item = { kind: 'board'; id: string; title: string; where: string } | { kind: 'note'; id: string; title: string; where: string; excerpt: string };
+type Item =
+  | { kind: 'board'; id: string; title: string; where: string }
+  | { kind: 'note'; id: string; title: string; where: string; excerpt: string }
+  | { kind: 'action'; id: string; title: string; where: string; href: string };
 
 /**
  * ⌘K: boards and notes by name. What the browser holds answers at once (offline too, and
  * for Chinese, which full-text search cannot split into words); the server's full-text
- * search, which also reads long bodies, fills in a moment later.
+ * search, which also reads long bodies, fills in a moment later. With `agentsHref` (the
+ * owner's workspace, never a shared page), "Connect an agent" follows the boards, and a
+ * query finds it by its words.
  */
-export function CommandPalette({ data, onClose }: { data: Data; onClose: () => void }) {
+export function CommandPalette({ data, agentsHref, onClose }: { data: Data; agentsHref?: string; onClose: () => void }) {
   const t = useTranslations('app');
   const { store, openNote, showBoard } = useWorkspace();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -46,14 +51,17 @@ export function CommandPalette({ data, onClose }: { data: Data; onClose: () => v
 
   const items = useMemo<Item[]>(() => {
     const q = query.trim();
+    const agents: Item | null = agentsHref ? { kind: 'action', id: 'agents', title: t('connectAgent'), where: '', href: agentsHref } : null;
     if (!q) {
-      return boardsOf(data.boards).map((b) => ({ kind: 'board' as const, id: b.id, title: b.title, where: '' }));
+      const all: Item[] = boardsOf(data.boards).map((b) => ({ kind: 'board' as const, id: b.id, title: b.title, where: '' }));
+      return agents ? [...all, agents] : all;
     }
     const fq = fold(q);
     const out: Item[] = boardsOf(data.boards)
       .filter((b) => fold(b.title).includes(fq))
       .slice(0, 5)
       .map((b) => ({ kind: 'board', id: b.id, title: b.title, where: '' }));
+    if (agents && fold(agents.title).includes(fq)) out.push(agents);
     const seen = new Set<string>();
     const pushNote = (id: string) => {
       const w = locate(data, id);
@@ -64,12 +72,13 @@ export function CommandPalette({ data, onClose }: { data: Data; onClose: () => v
     for (const n of localSearch(data, q, 12)) pushNote(n.id);
     if (hits.q === q) for (const h of hits.hits) pushNote(h.id);
     return out.slice(0, 25);
-  }, [data, query, hits, t]);
+  }, [data, query, hits, t, agentsHref]);
 
   const choose = (item: Item | undefined) => {
     if (!item) return;
     onClose();
     if (item.kind === 'board') showBoard(item.id);
+    else if (item.kind === 'action') window.location.assign(item.href);
     else openNote(item.id);
   };
 
@@ -121,7 +130,7 @@ export function CommandPalette({ data, onClose }: { data: Data; onClose: () => v
               onMouseMove={() => i !== at && setActive(i)}
               onClick={() => choose(item)}
             >
-              <span className="w-palette__icon">{item.kind === 'note' ? <IconNote /> : data.boards.get(item.id)?.icon ? <BoardGlyph icon={data.boards.get(item.id)!.icon} /> : <IconBoard />}</span>
+              <span className="w-palette__icon">{item.kind === 'action' ? <IconLink /> : item.kind === 'note' ? <IconNote /> : data.boards.get(item.id)?.icon ? <BoardGlyph icon={data.boards.get(item.id)!.icon} /> : <IconBoard />}</span>
               <span className="w-palette__text">
                 <span className="w-palette__title">{item.title}</span>
                 {item.kind === 'note' && item.excerpt && <span className="w-palette__excerpt">{item.excerpt}</span>}

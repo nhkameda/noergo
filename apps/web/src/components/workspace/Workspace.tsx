@@ -576,7 +576,7 @@ export function Workspace({
         </div>
 
         {openNoteVisible && data && <NoteDrawer data={data} noteId={openNoteVisible} onClose={closeNote} />}
-        {palette && data && <CommandPalette data={data} onClose={() => setPalette(false)} />}
+        {palette && data && <CommandPalette data={data} agentsHref={shared ? undefined : agentsHref} onClose={() => setPalette(false)} />}
         {customizing && data?.lanes.get(customizing.laneId) && <CustomizePanel key={customizing.laneId} data={data} target={customizing} onClose={() => setCustomizing(null)} />}
         {lookingAt && data?.boards.get(lookingAt.boardId) && <BoardLookPanel key={lookingAt.boardId} board={data.boards.get(lookingAt.boardId)!} anchor={lookingAt.anchor} onClose={closeLook} />}
         {sharing && <SharePanel key={`${sharing.kind}:${sharing.id}`} target={sharing} onClose={() => setSharing(null)} />}

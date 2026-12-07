@@ -77,6 +77,7 @@
     "search": "Search",
     "searchPlaceholder": "Search notes and boards…",
     "searchEmpty": "Nothing found.",
+    "connectAgent": "Connect an agent",
     "viewLabel": "View",
     "viewColumns": "Columns",
     "viewCards": "Cards",
