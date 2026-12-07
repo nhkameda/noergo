@@ -110,6 +110,12 @@ test('an edit link lets a signed-in person change the thought, and asks the othe
   await expect(editor.getByRole('link', { name: 'My noergo' })).toHaveAttribute('href', '/en/app');
   await expect(editor.getByRole('link', { name: 'My noergo' })).toHaveClass(/nr-btn--fantasma/);
   await expect(editor.locator('.w-map__title')).toHaveText('Inbox');
+  // The centre's panel offers no Customise: a link may not add or change a cover.
+  await editor.locator('.w-map__node[data-root] .w-map__text').click();
+  const selection = editor.getByRole('complementary', { name: 'The selection' });
+  await expect(selection.getByRole('heading', { name: 'Thought' })).toBeVisible();
+  await expect(selection.getByRole('button', { name: 'Customise' })).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: /^Customise/ })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Back to the board' }).click();
   await expect(editor.locator('.w-board-tab')).toHaveText(['Inbox']);
   await editor.getByRole('textbox', { name: 'Capture a note' }).fill('Written by a guest');

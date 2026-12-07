@@ -1599,6 +1599,7 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
               setLabelEdit(null);
               if (byKey) focusCanvas();
             }}
+            own={can.own}
             onCustomize={(from) => personalize(undefined, from)}
             onClose={closePanel}
           />
@@ -1853,6 +1854,8 @@ interface PanelProps {
   onFold: () => void;
   onLabel: (text: string) => void;
   onLabelLeft: (byKey: boolean) => void;
+  /** The person owns the thought: only they may customise it (a shared link may not change a cover). */
+  own: boolean;
   onCustomize: (from: Element) => void;
   onClose: () => void;
 }
@@ -1902,10 +1905,12 @@ function MapPanel({ panelRef, ...props }: PanelProps & { panelRef: RefObject<HTM
                 {siteHost(props.lane.url)}
               </a>
             )}
-            <button type="button" className="nr-btn nr-btn--sm nr-btn--fantasma" onClick={(e) => props.onCustomize(e.currentTarget)}>
-              <IconBrush />
-              {t('customize.openShort')}
-            </button>
+            {props.own && (
+              <button type="button" className="nr-btn nr-btn--sm nr-btn--fantasma" onClick={(e) => props.onCustomize(e.currentTarget)}>
+                <IconBrush />
+                {t('customize.openShort')}
+              </button>
+            )}
           </div>
         </>
       ) : note ? (
