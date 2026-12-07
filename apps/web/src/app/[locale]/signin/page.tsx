@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { redirect as redirectTo } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { auth, signIn, signInOptions } from '@/auth';
-import { getPathname, redirect } from '@/i18n/navigation';
+import { getPathname } from '@/i18n/navigation';
 import { SOURCE_URL } from '@/lib/env';
 import { safeReturnPath } from '@/lib/return-path';
 import { isOn, listedOptions } from '@/lib/signin-options';
@@ -59,11 +59,10 @@ export default async function SignInPage({ params, searchParams }: { params: Pro
   const appPath = getPathname({ href: '/app', locale });
   const target = safeReturnPath(query.callbackUrl, appPath);
 
-  if ((await auth())?.user?.id) {
-    // The agents' consent page has no language prefix; next-intl would add one.
-    if (target.startsWith('/oauth/interaction/')) redirectTo(target);
-    redirect({ href: target, locale });
-  }
+  // Someone signed in already goes on to where they were going. The path is whole as it came,
+  // language and all (the agents' consent page has none): next-intl's redirect would put a
+  // second one in front, and /en/en/app is nobody's page.
+  if ((await auth())?.user?.id) redirectTo(target);
 
   const t = await getTranslations('auth');
   const tNav = await getTranslations('nav');

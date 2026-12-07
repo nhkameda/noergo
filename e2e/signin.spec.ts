@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { freshUser, signIn } from './helpers';
 
 // The instance under test publishes a privacy notice and terms (playwright.config.ts) and is
 // invite-only (SIGNUP=allowlist).
@@ -31,6 +32,25 @@ test('changing language on the sign-in page keeps where the person was going, qu
   // Another destination (an agent's consent page) is kept as it is.
   await page.goto(`/pt/signin?callbackUrl=${encodeURIComponent('/pt/agents')}`);
   await expect(page.getByRole('navigation', { name: 'Idioma' }).getByRole('link', { name: 'English' })).toHaveAttribute('href', `/en/signin?callbackUrl=${encodeURIComponent('/pt/agents')}`);
+});
+
+test('someone signed in already who opens the sign-in page goes on to where they were going', async ({ page }) => {
+  await signIn(page, freshUser('door'), 'en', { layout: 'cards' });
+  // The whole address: /pt/pt/app ends in /pt/app too.
+  const at = (path: string) => (url: URL) => url.pathname + url.search === path;
+  // A bookmark of the door, or the browser's Back after signing in: the app, in the page's language.
+  await page.goto('/pt/signin');
+  await expect(page).toHaveURL(at('/pt/app'));
+  await expect(page.locator('.w-gallery')).toBeVisible();
+  // A destination of its own is kept whole, query included.
+  await page.goto(`/en/signin?callbackUrl=${encodeURIComponent('/en/app?ref=hero')}`);
+  await expect(page).toHaveURL(at('/en/app?ref=hero'));
+  await page.goto(`/en/signin?callbackUrl=${encodeURIComponent('/pt/agents')}`);
+  await expect(page).toHaveURL(at('/pt/agents'));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // Another site is never a destination: the app instead.
+  await page.goto(`/en/signin?callbackUrl=${encodeURIComponent('//example.org/en/app')}`);
+  await expect(page).toHaveURL(at('/en/app'));
 });
 
 test('a provider is drawn with or without ?sso=1 unless the instance unlists it, and the language links keep the mark', async ({ page }) => {
