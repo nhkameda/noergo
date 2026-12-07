@@ -36,9 +36,9 @@ looked at three ways, and it is the same content in all of them.
 | <img src="docs/img/columns-en.png" alt="A board in the Columns view: four coloured columns, each idea a card" width="290"> | <img src="docs/img/cards-en.png" alt="The same board in the Cards view: four tiles with their covers" width="290"> | <img src="docs/img/mindmap-en.png" alt="The thought “Launch the newsletter” as a mind map" width="290"> |
 | Each thought is a column and each idea a card you drag. | Each thought is a tile with its cover and colour. | The thought sits in the middle and its ideas branch out. |
 
-What an agent writes carries its name, shows up highlighted as it arrives, and can be
-undone. An agent never deletes for good: what it removes goes to the trash for 30 days, and
-a revision is kept before each of its edits to a note.
+What an agent writes carries its name and shows up highlighted as it arrives. An agent never
+deletes for good: what it removes waits 30 days in the Trash, where you restore it, and an
+idea's text is kept before each of its edits, to read and restore under Earlier versions.
 
 ## Connect your agent in a minute
 
