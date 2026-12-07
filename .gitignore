@@ -3,6 +3,10 @@
 /logo/
 /_privado/
 
+# Working copies of coding agents, and the notes `next dev` writes for them at each start
+/.claude/worktrees/
+/apps/web/AGENTS.md
+
 # Dependências e builds
 node_modules/
 .next/
