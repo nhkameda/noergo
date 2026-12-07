@@ -42,7 +42,7 @@
   "app": {
     "pageTitle": "Seus quadros · noergo",
     "loading": "Carregando seus quadros…",
-    "offline": "Sem conexão — as mudanças ficam salvas neste aparelho e seguem quando a conexão voltar.",
+    "offline": "Sem conexão. As mudanças ficam salvas neste aparelho e seguem quando a conexão voltar.",
     "reconnecting": "Reconectando…",
     "saving": "Salvando {count, plural, one {# mudança} other {# mudanças}}…",
     "live": "Em dia",
@@ -71,7 +71,7 @@
     "noteText": "Escreva uma nota… Enter salva, Shift+Enter quebra a linha.",
     "add": "Adicionar",
     "cancel": "Cancelar",
-    "capture": "Capture uma ideia — ela vai para “{column}”",
+    "capture": "Capture uma ideia: ela vai para “{column}”",
     "captureLabel": "Capturar uma nota",
     "captureNoColumn": "Crie um quadro e um pensamento primeiro",
     "search": "Buscar",

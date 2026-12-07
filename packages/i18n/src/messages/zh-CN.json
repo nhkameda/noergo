@@ -42,7 +42,7 @@
   "app": {
     "pageTitle": "我的看板 · noergo",
     "loading": "正在加载你的看板…",
-    "offline": "已离线——更改会保存在本设备上，恢复连接后自动发送。",
+    "offline": "已离线。更改会保存在本设备上，恢复连接后自动发送。",
     "reconnecting": "正在重新连接…",
     "saving": "正在保存 {count} 项更改…",
     "live": "已同步",
@@ -71,7 +71,7 @@
     "noteText": "写一条笔记… 按 Enter 保存，Shift+Enter 换行。",
     "add": "添加",
     "cancel": "取消",
-    "capture": "随手记下点子——它会进入“{column}”",
+    "capture": "随手记下点子，它会进入“{column}”",
     "captureLabel": "快速记录",
     "captureNoColumn": "请先创建一个看板和一个想法",
     "search": "搜索",

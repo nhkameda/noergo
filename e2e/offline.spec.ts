@@ -22,6 +22,7 @@ test('text typed offline outlives the tab and reaches the server on reconnect', 
     await page.waitForTimeout(1200);
   }
   await expect(page.locator('.w-status')).toHaveAttribute('data-tone', 'off');
+  await expect(page.locator('.w-status')).toHaveAttribute('title', 'Offline. Changes are saved on this device and sent when you reconnect.');
 
   // There is no service worker: a page cannot load offline. Closing the tab is what
   // a reload, a discarded tab or a crash leaves behind: what this browser stored.

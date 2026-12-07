@@ -431,6 +431,31 @@ test('the map on a phone @mobile', async ({ page, hasTouch }) => {
   await expect(page.locator('.w-map')).toHaveCount(0);
 });
 
+test('the map’s heading holds in every language: kicker and title on one line each, no tool over them or off the edge @mobile', async ({ page }) => {
+  await signIn(page, freshUser('heading'));
+  const id = await lane(page, 'Trip along the coast').getAttribute('data-lane-id');
+  for (const locale of ['en', 'pt', 'zh']) {
+    await page.goto(`/${locale}/app#map=${id}`);
+    await expect(page.locator('.w-map__title')).toHaveText('Trip along the coast');
+    const box = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number; top: number; bottom: number; height: number; width: number }));
+    const [kicker] = await box('.w-map__kicker');
+    const [title] = await box('.w-map__title');
+    // The tools on show (a closed menu's panel and the file input take no room).
+    const tools = (await box('.w-map__actions > *')).filter((b) => b.width > 0);
+    expect(tools.length, locale).toBeGreaterThan(3);
+    expect(kicker!.height, locale).toBeLessThan(16);
+    expect(title!.width, locale).toBeGreaterThan(100);
+    const width = page.viewportSize()!.width;
+    for (const tool of tools) {
+      expect(tool.right, locale).toBeLessThanOrEqual(width);
+      for (const text of [kicker!, title!]) {
+        const apart = tool.left >= text.right || tool.right <= text.left || tool.top >= text.bottom || tool.bottom <= text.top;
+        expect(apart, locale).toBe(true);
+      }
+    }
+  }
+});
+
 test('a new account’s last thought is a trip whose map opens with branches @mobile', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page, freshUser('trip'));
@@ -439,7 +464,7 @@ test('a new account’s last thought is a trip whose map opens with branches @mo
   await expect(page.locator('.w-card-slot', { has: card(page, 'Schooner to the islands') })).toHaveAttribute('data-depth', '1');
 
   await lane(page, 'Trip along the coast').getByRole('button', { name: 'Map of “Trip along the coast”' }).click();
-  // A phone hides the map's heading: the centre says which thought it is.
+  // The centre says which thought it is.
   await expect(page.locator('.w-map__node[data-root]')).toHaveText('Trip along the coast');
   await expect(page.locator('.w-map__node')).toHaveCount(13);
   // A line into every idea: four from the centre, eight from one idea to another.
