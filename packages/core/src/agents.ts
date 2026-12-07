@@ -4,22 +4,23 @@ import { ensureActor } from './actors';
 import { getDb, isUuid, withWorkspace, type Db } from './db';
 import type { FocusView, SecuritySeverity } from './db/types';
 import { DomainError, notFound } from './errors';
-import { instanceSettings, type AgentsMode } from './settings';
+import { holdsAdmin, instanceSettings, type AgentsMode } from './settings';
 import { personalWorkspaceId } from './workspace';
 
 /**
  * Whether the account may use agents: every account under `all`; under `granted`, the
- * administrators and the accounts an administrator enabled. A blocked or deleted account
- * never. The mode is the instance's (settings) unless a caller passes one.
+ * administrators (as isAdmin knows them: still on the list) and the accounts an
+ * administrator enabled. A blocked or deleted account never. The mode is the instance's
+ * (settings) unless a caller passes one.
  */
-export async function agentAccessAllowed(userId: string, db: Db = getDb(), mode?: AgentsMode): Promise<boolean> {
+export async function agentAccessAllowed(userId: string, db: Db = getDb(), mode?: AgentsMode, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
   if (!isUuid(userId)) return false;
   const [u, agents] = await Promise.all([
-    db.selectFrom('users').select(['role', 'agents_allowed', 'deleted_at', 'blocked_at']).where('id', '=', userId).executeTakeFirst(),
+    db.selectFrom('users').select(['email', 'role', 'agents_allowed', 'deleted_at', 'blocked_at']).where('id', '=', userId).executeTakeFirst(),
     mode ?? instanceSettings(db).then((s) => s.agents),
   ]);
   if (!u || u.deleted_at || u.blocked_at) return false;
-  return agents === 'all' || u.role === 'admin' || u.agents_allowed;
+  return agents === 'all' || holdsAdmin(u, env) || u.agents_allowed;
 }
 
 /** An agent at work: an OAuth connection or a personal token, with the actor its changes carry. */

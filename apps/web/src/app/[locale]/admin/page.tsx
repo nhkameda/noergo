@@ -81,7 +81,7 @@ export default async function AdminAccountsPage({ params, searchParams }: { para
                   </small>
                 </div>
                 <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>
-                  {a.role === 'admin' && <AccountTag tone="neutral">{t('tags.admin')}</AccountTag>}
+                  {a.admin && <AccountTag tone="neutral">{t('tags.admin')}</AccountTag>}
                   {a.agentsAllowed && <AccountTag tone="success">{t('tags.agents')}</AccountTag>}
                   {a.blockedAt && <AccountTag tone="danger">{t('tags.blocked')}</AccountTag>}
                 </div>
