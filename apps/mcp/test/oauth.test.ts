@@ -22,9 +22,23 @@ const CHATGPT = {
   jwks_uri: 'https://chatgpt.com/oauth/jwks.json',
 };
 
+/** VS Code's document as https://vscode.dev/oauth/client-metadata.json served it on 2026-12-07. */
+const VSCODE = {
+  client_name: 'Visual Studio Code',
+  logo_uri: 'https://code.visualstudio.com/assets/branding/code-stable.png',
+  grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:device_code'],
+  response_types: ['code'],
+  token_endpoint_auth_method: 'none',
+  application_type: 'native',
+  client_id: 'https://vscode.dev/oauth/client-metadata.json',
+  client_uri: 'https://vscode.dev/product',
+  redirect_uris: ['http://127.0.0.1:33418/', 'https://vscode.dev/redirect'],
+};
+
 /** The documents the stubbed network serves, by URL. */
 const documents = new Map<string, object>([
   [CHATGPT.client_id, CHATGPT],
+  [VSCODE.client_id, VSCODE],
   // A client that can only sign its token requests: nothing here verifies them.
   ['https://chatgpt.com/oauth/signed-only.json', { ...CHATGPT, client_id: 'https://chatgpt.com/oauth/signed-only.json', token_endpoint_auth_methods_supported: ['private_key_jwt'] }],
   // A public client that predates the choices list, as Claude's documents do.
@@ -66,6 +80,22 @@ describe.skipIf(!testDb)('OAuth clients identified by a metadata document', () =
     // oidc-provider 9.15 answers a metadata document it cannot accept with invalid_client
     // (and no redirect back to the client), where it used to say invalid_client_metadata.
     await expect(provider.Client.find('https://chatgpt.com/oauth/signed-only.json')).rejects.toMatchObject({ error: 'invalid_client' });
+  });
+
+  it('VS Code, a native client that lists a grant this server has not, connects with the two it has', async () => {
+    const client = await provider.Client.find(VSCODE.client_id);
+    expect(client!.metadata()).toMatchObject({
+      client_name: 'Visual Studio Code',
+      application_type: 'native',
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      redirect_uris: VSCODE.redirect_uris,
+    });
+  });
+
+  it('a document on a host that is not listed is not fetched', async () => {
+    documents.set('https://elsewhere.example/client.json', { ...VSCODE, client_id: 'https://elsewhere.example/client.json' });
+    await expect(provider.Client.find('https://elsewhere.example/client.json').then((c) => c ?? null, () => null)).resolves.toBeNull();
   });
 
   it('a document with only the singular method keeps working', async () => {

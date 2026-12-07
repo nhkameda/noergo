@@ -115,6 +115,10 @@ you can derive; these you cannot. Break one only with a reason written in the co
   takes `none`; without it ChatGPT is refused at `/oauth/authorize`. ChatGPT picks from the
   intersection with our discovery, so adding `private_key_jwt` to `clientAuthMethods`
   makes it sign its token requests, and verifying them means fetching its `jwks_uri`.
+- A client that prefers a metadata document (VS Code, Claude, ChatGPT) presents it whenever
+  discovery says the server takes them, and does not fall back to registering. Its host has
+  to be in `MCP_CIMD_HOSTS`, or that client cannot connect at all: a new assistant is tested
+  with its real document (`apps/mcp/test/oauth.test.ts`) before the site offers it.
 - oidc-provider moves the metadata document draft in minor versions and then refuses to
   start ("An unacknowledged version of an experimental feature"). The bump and
   `clientIdMetadataDocument.ack` in `provider.ts` go in one commit, with `e2e/agents.spec.ts`
