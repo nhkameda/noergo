@@ -229,7 +229,8 @@
       "addBelowHint": "Novo subitem… (Enter adiciona)",
       "updated": "Atualizada {when}",
       "deleteNote": "Excluir nota",
-      "image": "Imagem: {alt}"
+      "image": "Imagem: {alt}",
+      "unreadable": "Não foi possível mostrar este texto."
     },
     "a11y": {
       "keyboardHelp": "Enter abre a nota. As setas andam entre as notas; Alt com uma seta move a própria nota. ⌘/Ctrl + . recolhe ou mostra os subitens.",
