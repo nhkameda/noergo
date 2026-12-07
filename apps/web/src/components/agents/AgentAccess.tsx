@@ -5,31 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { createTokenAction, disconnectAction, revokeTokenAction } from '@/app/[locale]/agents/actions';
 import { Callout } from './Callout';
-
-export function CopyField({ label, value, id = 'nr-copy' }: { label: string; value: string; id?: string }) {
-  const t = useTranslations('agents');
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="nr-campo">
-      <label htmlFor={id}>{label}</label>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <input id={id} readOnly value={value} onFocus={(e) => e.currentTarget.select()} style={{ flex: '1 1 16rem', fontFamily: 'var(--nr-font-mono)' }} />
-        <button
-          type="button"
-          className="nr-btn"
-          onClick={() => {
-            void navigator.clipboard?.writeText(value).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            });
-          }}
-        >
-          {copied ? t('copied') : t('copy')}
-        </button>
-      </div>
-    </div>
-  );
-}
+import { CopyField } from './Copy';
 
 const row = { display: 'flex', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '0.75rem 0', borderTop: '1px solid var(--nr-border)' } as const;
 
@@ -48,6 +24,9 @@ export function AgentAccess({ initial, canCreate }: { initial: { connections: Co
   // Day only: dates render in UTC on server and browser alike, so a clock time would be off.
   const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium' });
   const used = (iso: string | null) => (iso ? t('lastUsed', { date: when(iso) }) : t('neverUsed'));
+  // A read-only grant that never wrote never will: saying "not yet" would promise otherwise.
+  const wrote = (item: { firstWriteAt: string | null; readOnly: boolean }) =>
+    item.firstWriteAt ? <small>{t('firstWrite', { date: when(item.firstWriteAt) })}</small> : item.readOnly ? null : <small>{t('notWritten')}</small>;
   const fail = (code: string) => setError(code === 'limit_reached' ? t('limit') : code === 'agents_not_enabled' ? t('notEnabled') : t('failed'));
 
   return (
@@ -65,6 +44,7 @@ export function AgentAccess({ initial, canCreate }: { initial: { connections: Co
                 <small>
                   {c.redirectHost} · {t('connectedAt', { date: when(c.createdAt) })} · {used(c.lastUsedAt)}
                 </small>
+                {wrote(c)}
               </div>
               <button
                 type="button"
@@ -140,6 +120,7 @@ export function AgentAccess({ initial, canCreate }: { initial: { connections: Co
                 <small>
                   <code>{k.prefix}…</code> · {t('createdAt', { date: when(k.createdAt) })} · {used(k.lastUsedAt)}
                 </small>
+                {wrote(k)}
               </div>
               <button
                 type="button"
