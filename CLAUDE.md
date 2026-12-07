@@ -71,8 +71,9 @@ you can derive; these you cannot. Break one only with a reason written in the co
 - A lane is a **thought** on screen (pensamento, 想法), seen as columns, as cards or as a
   mind map; the map's nodes are **ideas** (ideia, 点子). Code, ops and i18n keys keep
   `lane`/`column` (`newColumn` reads "New thought"); the Columns view keeps its name.
-- Uva (`--nr-uva-*`, `--nr-agent*`) is reserved for agents (their avatars, their changes in
-  the activity feed, the halo and pill of a change arriving live). People never get it.
+- Uva (`--nr-uva-*`, `--nr-agent*`) is reserved for agents (their avatars, their names in
+  the trash and in an idea's earlier versions, the halo and pill of a change arriving live).
+  People never get it.
   The palette people pick from leaves uva out. The free colour picker of a column takes any
   hex, purple too: that is someone's brand colour on their own column, not the uva token.
 - Images are decoded and re-encoded by the server (`lib/image.ts`, sharp) before they are

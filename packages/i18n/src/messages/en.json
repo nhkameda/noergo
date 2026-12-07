@@ -506,7 +506,7 @@
     "returnsTo": "When you answer, you go back to {host}.",
     "canTitle": "It will be able to",
     "canRead": "Read your boards, thoughts and ideas.",
-    "canWrite": "Create and change boards, thoughts and ideas, and connect ideas. What it removes goes to the trash, where it stays 30 days, and you can undo every change.",
+    "canWrite": "Create and change boards, thoughts and ideas, and connect ideas. What it removes waits 30 days in the trash, and an idea’s earlier text is kept each time it changes one. You can bring both back.",
     "readOnly": "Read only: it can look, not change anything",
     "allow": "Allow",
     "cancel": "Cancel",

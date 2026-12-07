@@ -36,9 +36,9 @@ livro. Dá para olhar as ideias dele de três jeitos, e o conteúdo é o mesmo n
 | <img src="docs/img/columns-pt.png" alt="O quadro em Colunas: quatro colunas coloridas, cada ideia num card" width="290"> | <img src="docs/img/cards-pt.png" alt="O mesmo quadro em Cards: quatro cartões com as suas capas" width="290"> | <img src="docs/img/mindmap-pt.png" alt="O pensamento “Lançar a newsletter” em mapa mental" width="290"> |
 | Cada pensamento é uma coluna e cada ideia, um card de arrastar. | Cada pensamento é um cartão com capa e cor. | O pensamento fica no meio e as ideias saem dele em ramos. |
 
-O que um agente escreve leva o nome dele, aparece destacado na hora em que chega e pode ser
-desfeito. Agente nenhum apaga de vez: o que ele remove vai para a lixeira por 30 dias, e
-antes de cada edição dele numa nota fica guardada uma revisão.
+O que um agente escreve leva o nome dele e aparece destacado na hora em que chega. Agente
+nenhum apaga de vez: o que ele remove fica 30 dias na Lixeira, de onde você restaura, e antes
+de cada edição dele o texto da ideia fica guardado em Versões anteriores, para ler e restaurar.
 
 ## Conecte seu agente em um minuto
 
