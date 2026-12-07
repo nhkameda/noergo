@@ -430,3 +430,38 @@ test('the map on a phone @mobile', async ({ page, hasTouch }) => {
   await press(page.getByRole('button', { name: 'Back to the board' }));
   await expect(page.locator('.w-map')).toHaveCount(0);
 });
+
+test('a new account’s last thought is a trip whose map opens with branches @mobile', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page, freshUser('trip'));
+  await expect(page.locator('.w-lane__title').last()).toHaveText('Trip along the coast');
+  // The column already indents what hangs from an idea.
+  await expect(page.locator('.w-card-slot', { has: card(page, 'Schooner to the islands') })).toHaveAttribute('data-depth', '1');
+
+  await lane(page, 'Trip along the coast').getByRole('button', { name: 'Map of “Trip along the coast”' }).click();
+  // A phone hides the map's heading: the centre says which thought it is.
+  await expect(page.locator('.w-map__node[data-root]')).toHaveText('Trip along the coast');
+  await expect(page.locator('.w-map__node')).toHaveCount(13);
+  // A line into every idea: four from the centre, eight from one idea to another.
+  await expect(page.locator('.w-map__edge')).toHaveCount(12);
+
+  // Two levels: each idea sits beyond the branch it hangs from, on its side, in its colour.
+  const c = await middle(page.locator('.w-map__node[data-root]'));
+  const sides = new Set<number>();
+  for (const [main, idea] of [
+    ['Paraty', 'Schooner to the islands'],
+    ['Ubatuba', 'Picinguaba'],
+    ['Go by car?', 'Or take the bus'],
+    ['Before we go', 'Check the tide table'],
+  ] as const) {
+    const m = await middle(node(page, main));
+    const i = await middle(node(page, idea));
+    expect((m.x - c.x) * (i.x - m.x)).toBeGreaterThan(0);
+    sides.add(Math.sign(m.x - c.x));
+    const cor = await node(page, main).getAttribute('data-cor');
+    expect(cor).toBeTruthy();
+    expect(await node(page, idea).getAttribute('data-cor')).toBe(cor);
+  }
+  expect(sides.size).toBe(2);
+  await expect(node(page, 'Book the pousada')).toHaveAttribute('data-done', 'true');
+});

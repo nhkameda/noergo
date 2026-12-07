@@ -3,13 +3,15 @@ import type { Locale } from './db/types';
 import { ensureActor } from './actors';
 import { newId } from './ids';
 import { applyOp, type OpCtx } from './ops/apply';
-import { SEED } from './seed';
+import type { NodeRef } from './ops/schema';
+import { SEED, type SeedNote } from './seed';
 
 /**
  * Creates the personal workspace of a new user, with its owner membership, the user's
  * actor and a first board in their language. The seed is written with the same domain
  * operations as everything else, but outside the change log: it is part of the state at
- * seq 0.
+ * seq 0. A thought written as a tree gets the links add_notes would draw (centre → main
+ * branch, idea → idea) and no layout rows: the map places its ideas from the tree.
  */
 export async function createPersonalWorkspace(user: WorkspaceOwner, db: Db = getDb()): Promise<string> {
   return db.transaction().execute((tx) => createPersonalWorkspaceIn(tx, user));
@@ -40,13 +42,22 @@ export async function createPersonalWorkspaceIn(tx: Tx, user: WorkspaceOwner): P
   const boardId = newId();
   await applyOp(tx, ctx, { type: 'board.create', id: boardId, title: content.board });
   let inbox: string | null = null;
+  // Depth first, each idea before what hangs from it: column order is the tree's order, so
+  // the column indents it and the map stacks siblings as listed.
+  const write = async (laneId: string, from: NodeRef | null, notes: readonly SeedNote[]): Promise<void> => {
+    for (const n of notes) {
+      const id = newId();
+      await applyOp(tx, ctx, { type: 'note.create', id, laneId, title: n.title, body: n.body, tags: n.tags, place: { at: 'bottom' } });
+      if (n.done) await applyOp(tx, ctx, { type: 'note.update', id, done: true });
+      if (from) await applyOp(tx, ctx, { type: 'link.create', id: newId(), from, to: { kind: 'note', id } });
+      if (n.children) await write(laneId, { kind: 'note', id }, n.children);
+    }
+  };
   for (const lane of content.lanes) {
     const laneId = newId();
     await applyOp(tx, ctx, { type: 'lane.create', id: laneId, boardId, title: lane.title });
     if (lane.inbox) inbox = laneId;
-    for (const n of lane.notes) {
-      await applyOp(tx, ctx, { type: 'note.create', id: newId(), laneId, title: n.title, body: n.body, tags: n.tags, place: { at: 'bottom' } });
-    }
+    await write(laneId, lane.tree ? { kind: 'lane', id: laneId } : null, lane.notes);
   }
   await tx.updateTable('workspaces').set({ inbox_lane_id: inbox }).where('id', '=', workspaceId).execute();
   return workspaceId;

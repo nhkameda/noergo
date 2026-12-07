@@ -17,7 +17,7 @@ async function pinch(page: Page, over: { x: number; y: number }, deltaY: number)
 test('cards: six a row, the slider and a pinch change how many, and the choice stays', async ({ page }) => {
   await signIn(page, freshUser('rows'));
   await page.getByRole('button', { name: 'Cards' }).click();
-  await expect(foot(page)).toContainText('3 thoughts · ');
+  await expect(foot(page)).toContainText('4 thoughts · ');
   expect(await perRow(page)).toBe(6);
   const slider = foot(page).getByRole('slider', { name: 'Card size' });
   await expect(slider).toHaveAttribute('aria-valuetext', '6 cards per row');
