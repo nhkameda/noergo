@@ -42,6 +42,11 @@ you can derive; these you cannot. Break one only with a reason written in the co
   by exactly what went. Links, map places and share links have no foreign key and go by id
   there: a new table that points at a note, a thought, a board or a file without a foreign
   key must be added to it, or its rows are left pointing at nothing.
+- Ids are global primary keys chosen by the client, so a create with an id taken in another
+  workspace is refused as `invalid` while a free id is applied: whoever already holds an id
+  (only a shared link hands one out) can tell that it still exists. Accepted, since hiding
+  it would need keys per workspace. Do not paper over it with another message: what tells
+  is refused or applied, whatever the message says.
 
 ## Web (apps/web)
 - web never listens on `HOSTNAME=127.0.0.1`. Next.js normalizes that host to `localhost` in
