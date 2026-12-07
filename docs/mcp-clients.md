@@ -7,15 +7,20 @@ read-only if they want, and can disconnect any client on the Agents page
 `Authorization: Bearer nrg_…` header.
 
 What each client supports changes often. This is what their documentation said on
-2026-10-19; check it again before relying on it.
+2026-12-07; check it again before relying on it. The Agents page shows the same facts,
+with the links and commands built for your instance's address.
 
-| Client | Where | Sign-in | Writes | Voice |
-|---|---|---|---|---|
-| Grok | grok.com → Connectors → New connector → Custom | OAuth in the browser on first use | yes | documented: connectors work in Grok's voice mode |
-| ChatGPT | chatgpt.com: turn on Developer mode (Settings → Apps), then create an app with the server URL | OAuth (client metadata document, or dynamic registration) | Business, Enterprise and Edu workspaces; Pro reads only; Plus has no custom servers | not documented for custom apps; dictation in a text chat works |
-| Claude | claude.ai: Settings → Connectors → Add custom connector | OAuth | yes | — |
-| Claude Code | `claude mcp add --transport http noergo https://<your domain>/mcp`, then `/mcp` to sign in | OAuth (dynamic registration, loopback redirect) | yes | — |
-| Cursor | `mcp.json`: `{"mcpServers": {"noergo": {"url": "https://<your domain>/mcp"}}}` | OAuth (dynamic registration, loopback redirect) | yes | — |
+| Client | How to add it | Who can add it | Sign-in | Writes | Phone and voice |
+|---|---|---|---|---|---|
+| Claude (claude.ai, desktop, phone) | Link: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=noergo&connectorUrl=<percent-encoded server URL>` opens the dialog prefilled; the person reviews and confirms. Owners of Team and Enterprise use the same query on `/admin-settings/connectors`. By hand: Customize → Connectors → + Add → Add custom connector | Free (one custom connector), Pro, Max, Ultra, Team and Enterprise. On Team and Enterprise an Owner adds it; members then click Connect | OAuth: client metadata document (recommended), or dynamic registration | yes; per tool: Always allow, Needs approval or Blocked | the phone app uses a connector added on the web or desktop (adding from the phone is in beta); custom connectors in voice are not documented |
+| Grok (grok.com) | `https://grok.com/connectors` → New Connector → Custom, then the server URL | "Connectors are available to all Grok users"; whether custom ones are on every plan is not documented. On Business and Enterprise an admin adds them | not documented for custom connectors | the product page says "write back"; whether it confirms first is not documented | connectors are on web, iOS and Android; adding a custom one from the phone and voice are not documented |
+| ChatGPT | `https://chatgpt.com/plugins` → + → Add custom MCP server → name, server URL under Connection, OAuth → Create as a plugin. No prefilled link exists. Developer mode is no longer needed | Business, Enterprise and Edu, on the web (Business: admins and owners; Enterprise and Edu: whoever the admin allows). Pro with read/fetch only. Free, Go and Plus are not mentioned | OAuth: client metadata document, or dynamic registration | Business, Enterprise and Edu; writes ask for confirmation by default | adding is web only; use in the phone app or in voice is not documented |
+| Claude Code | `claude mcp add --transport http noergo https://<your domain>/mcp`, then `/mcp` to sign in | n/a | OAuth: client metadata document or dynamic registration, found on its own | yes, with approval | n/a |
+| Grok Build (formerly Cursor) | Link: `cursor://anysphere.cursor-deeplink/mcp/install?name=noergo&config=<base64 of {"url":"https://<your domain>/mcp"}>` (the `cursor://` scheme still works after the rename). Or `~/.cursor/mcp.json`: `{"mcpServers": {"noergo": {"url": "https://<your domain>/mcp"}}}` | n/a | OAuth: dynamic registration, loopback redirect | yes; asks before using a tool by default | n/a |
+| VS Code (GitHub Copilot) | Link: `vscode:mcp/install?` + `encodeURIComponent(JSON.stringify({name: "noergo", type: "http", url: "https://<your domain>/mcp"}))` (JSON, not base64); it opens the server's details for review | n/a | OAuth: client metadata document (preferred), or dynamic registration | not documented | n/a |
+| Antigravity CLI (replaced the Gemini CLI for Google AI Pro, Ultra and free use on 2026-06-18) | `agy mcp add --type http noergo https://<your domain>/mcp` | n/a | OAuth: client metadata document or dynamic registration, handled by the CLI | not documented | n/a |
+| Gemini app | gemini.google.com → Settings → Connected Apps → Add a custom app, then the server URL. Web only | personal account, 18 or over, in the United States, in English, with History on; plans are not documented | OAuth: dynamic registration, or credentials under Advanced features | yes; every write is confirmed by hand | the phone app uses it once added on the web; Gemini Live is not documented |
+| Any other MCP client | Streamable HTTP at `https://<your domain>/mcp` | n/a | OAuth; without it, a personal token as `Authorization: Bearer nrg_…` | yes, unless read-only | n/a |
 
 Voice APIs that take a remote MCP server as a tool (OpenAI Realtime, xAI's Voice Agent)
 can use a personal token as the `authorization` of that tool.
