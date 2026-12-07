@@ -1,6 +1,6 @@
 import { sql, withWorkspace, type Db, type Tx } from './db';
 import type { ActorKind } from './db/types';
-import { boardDto, excerptOf, laneDto, layoutDto, linkDto, noteDto, type BoardDto, type Effect, type LaneDto, type LayoutDto, type LinkDto, type NoteDto } from './dto';
+import { boardDto, excerptOf, laneDto, layoutDto, linkDto, noteDto, noteHeadDto, type BoardDto, type Effect, type LaneDto, type LayoutDto, type LinkDto, type NoteDto } from './dto';
 import { DomainError, notFound } from './errors';
 import { LIMITS } from './limits';
 import type { ChangeEffect } from './ops/apply';
@@ -15,12 +15,51 @@ export interface Snapshot {
   layouts: LayoutDto[];
 }
 
+/** How much of a body that does not travel the snapshot reads, to cut its excerpt from (excerptOf flattens whitespace first). */
+const EXCERPT_SOURCE = 2 * LIMITS.excerpt;
+
+const NOTE_COLUMNS = ['id', 'lane_id', 'position', 'kind', 'title', 'url', 'attachment_id', 'image', 'color', 'tags', 'done_at', 'due_at', 'collapsed', 'version', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at'] as const;
+
+/**
+ * The live notes of a workspace, or of some of its thoughts, as a snapshot sends them; never
+ * fts. PostgreSQL decides which bodies leave it. A body no longer than the start that would
+ * travel in its place always does. Longer ones of at most LIMITS.snapshotBodyInline
+ * characters do, most recently updated first, until they add up to `inlineBytes`. Every
+ * other note brings only the start of its body, for the excerpt, and its length; the client
+ * fetches the body when the note is opened.
+ */
+export async function snapshotNotes(tx: Tx, workspaceId: string, laneIds: readonly string[] | null, inlineBytes: number): Promise<NoteDto[]> {
+  const inline = LIMITS.snapshotBodyInline;
+  let ranked = tx
+    .selectFrom('notes')
+    .select([
+      ...NOTE_COLUMNS,
+      'body',
+      sql<number>`char_length(body)`.as('body_length'),
+      sql<number>`sum(CASE WHEN char_length(body) > ${EXCERPT_SOURCE} AND char_length(body) <= ${inline} THEN octet_length(body) ELSE 0 END) OVER (ORDER BY updated_at DESC, id DESC ROWS UNBOUNDED PRECEDING)`.as('inline_total'),
+    ])
+    .where('workspace_id', '=', workspaceId)
+    .where('deleted_at', 'is', null);
+  if (laneIds) ranked = ranked.where('lane_id', 'in', laneIds);
+  const whole = sql`(n.body_length <= ${EXCERPT_SOURCE} OR (n.body_length <= ${inline} AND n.inline_total <= ${inlineBytes}))`;
+  const rows = await tx
+    .selectFrom(ranked.as('n'))
+    .select(NOTE_COLUMNS.map((c) => `n.${c}` as const))
+    .select([sql<string | null>`CASE WHEN ${whole} THEN n.body END`.as('body'), sql<string | null>`CASE WHEN ${whole} THEN NULL ELSE left(n.body, ${EXCERPT_SOURCE}) END`.as('head'), 'n.body_length'])
+    .orderBy('n.lane_id')
+    .orderBy('n.position')
+    .orderBy('n.id')
+    .execute();
+  return rows.map(noteHeadDto);
+}
+
 /**
  * Everything a browser needs to draw the workspace, as of one seq. Taken in a
  * repeatable-read transaction so the content and the seq agree: the live stream then
- * resumes from exactly this seq. Long bodies travel as excerpts.
+ * resumes from exactly this seq. Long bodies travel as excerpts, and so do the rest once
+ * `inlineBytes` of bodies are in (snapshotNotes).
  */
-export async function snapshot(workspaceId: string, db?: Db): Promise<Snapshot> {
+export async function snapshot(workspaceId: string, db?: Db, inlineBytes: number = LIMITS.snapshotInlineBytes): Promise<Snapshot> {
   return withWorkspace(
     workspaceId,
     async (tx) => {
@@ -29,7 +68,7 @@ export async function snapshot(workspaceId: string, db?: Db): Promise<Snapshot> 
       const [boards, lanes, notes, links, layouts] = await Promise.all([
         tx.selectFrom('boards').selectAll().where('workspace_id', '=', workspaceId).where('deleted_at', 'is', null).orderBy('position').orderBy('id').execute(),
         tx.selectFrom('lanes').selectAll().where('workspace_id', '=', workspaceId).where('deleted_at', 'is', null).orderBy('position').orderBy('id').execute(),
-        tx.selectFrom('notes').selectAll().where('workspace_id', '=', workspaceId).where('deleted_at', 'is', null).orderBy('lane_id').orderBy('position').orderBy('id').execute(),
+        snapshotNotes(tx, workspaceId, null, inlineBytes),
         tx.selectFrom('links').selectAll().where('workspace_id', '=', workspaceId).where('deleted_at', 'is', null).execute(),
         tx.selectFrom('node_layouts').selectAll().where('workspace_id', '=', workspaceId).execute(),
       ]);
@@ -38,7 +77,7 @@ export async function snapshot(workspaceId: string, db?: Db): Promise<Snapshot> 
         inboxLaneId: ws.inbox_lane_id,
         boards: boards.map(boardDto),
         lanes: lanes.map(laneDto),
-        notes: notes.map((n) => noteDto(n)),
+        notes,
         links: links.map(linkDto),
         layouts: layouts.map(layoutDto),
       };

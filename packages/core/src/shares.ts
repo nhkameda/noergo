@@ -9,7 +9,7 @@ import { LIMITS } from './limits';
 import type { ChangeEffect } from './ops/apply';
 import { executeOps, type OpOutcome } from './ops/execute';
 import type { Envelope, NodeRef, Op } from './ops/schema';
-import { changePage, type ChangeRow, type NoteDetail, type Snapshot } from './read';
+import { changePage, snapshotNotes, type ChangeRow, type NoteDetail, type Snapshot } from './read';
 
 /**
  * Links that open one board, or one thought, to whoever holds them: to look at it, or
@@ -259,8 +259,8 @@ function viewIn(scope: Scope, viewKind: string, viewId: string): boolean {
   return viewKind === 'board_map' && scope.kind === 'board' && viewId === scope.realBoardId;
 }
 
-/** Everything the link opens, at one seq; the live stream continues from there. */
-export async function sharedSnapshot(link: SharedLink, db?: Db): Promise<Snapshot | null> {
+/** Everything the link opens, at one seq; the live stream continues from there. Bodies travel as in snapshot(). */
+export async function sharedSnapshot(link: SharedLink, db?: Db, inlineBytes: number = LIMITS.snapshotInlineBytes): Promise<Snapshot | null> {
   const ws = link.workspaceId;
   return withWorkspace(
     ws,
@@ -270,8 +270,8 @@ export async function sharedSnapshot(link: SharedLink, db?: Db): Promise<Snapsho
       const seq = (await tx.selectFrom('workspaces').select('seq').where('id', '=', ws).executeTakeFirstOrThrow()).seq;
       const laneIds = [...scope.lanes];
       const lanes = laneIds.length ? await tx.selectFrom('lanes').selectAll().where('workspace_id', '=', ws).where('id', 'in', laneIds).where('deleted_at', 'is', null).orderBy('position').orderBy('id').execute() : [];
-      const notes = laneIds.length ? await tx.selectFrom('notes').selectAll().where('workspace_id', '=', ws).where('lane_id', 'in', laneIds).where('deleted_at', 'is', null).orderBy('lane_id').orderBy('position').orderBy('id').execute() : [];
-      const noteLane = new Map(notes.map((n) => [n.id, n.lane_id]));
+      const notes = laneIds.length ? await snapshotNotes(tx, ws, laneIds, inlineBytes) : [];
+      const noteLane = new Map(notes.map((n) => [n.id, n.laneId]));
       const nodeIds = [...laneIds, ...noteLane.keys(), ...(scope.kind === 'board' ? [scope.realBoardId] : [])];
       const links = [];
       const layouts = [];
@@ -295,7 +295,7 @@ export async function sharedSnapshot(link: SharedLink, db?: Db): Promise<Snapsho
         inboxLaneId: null,
         boards,
         lanes: shownLanes,
-        notes: notes.map((n) => noteDto(n)),
+        notes,
         links: links.filter((l) => nodeIn(scope, { kind: l.from_kind, id: l.from_id }, noteLane) && nodeIn(scope, { kind: l.to_kind, id: l.to_id }, noteLane)).map(linkDto),
         layouts: layouts.filter((l) => viewIn(scope, l.view_kind, l.view_id) && nodeIn(scope, { kind: l.node_kind, id: l.node_id }, noteLane)).map(layoutDto),
       };

@@ -18,6 +18,8 @@ export const LIMITS = {
   notesPerCreateBatch: 50,
   /** Notes whose body is longer than this travel as an excerpt in snapshots. */
   snapshotBodyInline: 4_000,
+  /** The bodies one snapshot carries whole, together (UTF-8 bytes), short ones aside; past it, the rest travel as excerpts. */
+  snapshotInlineBytes: 8 * 1024 * 1024,
   /** A page of the change log ends once its effects reach this many bytes as JSON text (its first change always comes). */
   changesPageBytes: 4 * 1024 * 1024,
   /** A rename rewrites [[Old title]] in other notes whose bodies hold at most this many characters together, per op. */
