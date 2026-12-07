@@ -27,7 +27,12 @@ export const SEED: Record<Locale, SeedContent> = {
       },
       {
         title: 'Ideias',
-        notes: [{ title: 'Conecte um agente', body: 'ChatGPT, Claude e Grok podem ler e organizar suas notas pelo MCP. Veja Configurações → Agentes.' }],
+        notes: [
+          {
+            title: 'Conecte um agente',
+            body: 'O ChatGPT, o Claude e o Grok podem ler este quadro e escrever nele enquanto você conversa com eles, e o mapa vai crescendo na sua frente. Para conectar um deles, abra o menu da conta (o ícone de pessoa, no canto superior direito) e escolha Agentes.',
+          },
+        ],
       },
     ],
   },
@@ -48,7 +53,12 @@ export const SEED: Record<Locale, SeedContent> = {
       },
       {
         title: 'Ideas',
-        notes: [{ title: 'Connect an agent', body: 'ChatGPT, Claude and Grok can read and organise your notes over MCP. See Settings → Agents.' }],
+        notes: [
+          {
+            title: 'Connect an agent',
+            body: 'ChatGPT, Claude and Grok can read this board and write on it while you talk to them, so you watch the map grow as the conversation goes. To connect one, open the account menu (the person icon at the top right) and choose Agents.',
+          },
+        ],
       },
     ],
   },
@@ -69,7 +79,12 @@ export const SEED: Record<Locale, SeedContent> = {
       },
       {
         title: '想法',
-        notes: [{ title: '连接智能体', body: 'ChatGPT、Claude 和 Grok 可以通过 MCP 阅读和整理你的笔记。请前往 设置 → 智能体。' }],
+        notes: [
+          {
+            title: '连接智能体',
+            body: 'ChatGPT、Claude 和 Grok 可以读取这个看板，在你跟它们聊天的同时直接写在上面，导图就在你眼前一点点长出来。要连接的话，打开账户菜单（右上角的人像图标），选择“智能体”。',
+          },
+        ],
       },
     ],
   },
