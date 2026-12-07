@@ -658,7 +658,7 @@
         "unnamed": "unnamed client",
         "none": "No agent has been connected yet."
       },
-      "note": "For each account, noergo keeps the first time it reached each step and the last day it opened the app, in UTC days. Nothing else about what people do is recorded, and blocked or deleted accounts are left out of every number. \"Came back\" counts only opening the app, so people who use noergo only through an agent are undercounted."
+      "note": "For these numbers, each account keeps the first time it reached each step and the last day it opened the app, in UTC days, and nothing else. Blocked or deleted accounts are left out of every number. \"Came back\" counts only opening the app, so people who use noergo only through an agent are undercounted."
     }
   }
 }
