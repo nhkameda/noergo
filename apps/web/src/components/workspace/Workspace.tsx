@@ -251,12 +251,15 @@ export function Workspace({
     setTimeout(done, 2000);
   }, [layout, view]);
 
+  // Only the owner customises a thought: a shared link may show a cover but never add or
+  // change one, and a file taken here would be stored in the visitor's own account first.
   const customize = useCallback(
     (laneId: string, anchor: DOMRect, file?: File) => {
+      if (!can.own) return;
       setCustomizing({ laneId, anchor });
       if (file) void takePicture(laneId, file, actions, store);
     },
-    [actions, store],
+    [actions, store, can.own],
   );
 
   const openNote = useCallback(
@@ -588,7 +591,7 @@ export function Workspace({
 
         {openNoteVisible && data && <NoteDrawer data={data} noteId={openNoteVisible} onClose={closeNote} />}
         {palette && data && <CommandPalette data={data} agentsHref={shared ? undefined : agentsHref} onClose={() => setPalette(false)} />}
-        {customizing && data?.lanes.get(customizing.laneId) && <CustomizePanel key={customizing.laneId} data={data} target={customizing} onClose={() => setCustomizing(null)} />}
+        {customizing && can.own && data?.lanes.get(customizing.laneId) && <CustomizePanel key={customizing.laneId} data={data} target={customizing} onClose={() => setCustomizing(null)} />}
         {lookingAt && data?.boards.get(lookingAt.boardId) && <BoardLookPanel key={lookingAt.boardId} board={data.boards.get(lookingAt.boardId)!} anchor={lookingAt.anchor} onClose={closeLook} />}
         {sharing && <SharePanel key={`${sharing.kind}:${sharing.id}`} target={sharing} onClose={() => setSharing(null)} />}
         <Notices state={state} store={store} />
