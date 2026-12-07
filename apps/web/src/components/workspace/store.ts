@@ -72,8 +72,10 @@ interface Step {
   redo: Op[];
 }
 
-/** Below the server's 2 MB body limit, with room for JSON escaping. */
+/** Below the server's limit on a request, 2 MB of UTF-8: a request is measured as it travels. */
 const MAX_BATCH_BYTES = 1_500_000;
+/** A Chinese character is 3 bytes on the wire and 1 in a string's length. */
+const utf8 = new TextEncoder();
 const MAX_BATCH_OPS = 50;
 const UNDO_DEPTH = 100;
 const CACHE_VERSION = 1;
@@ -137,6 +139,8 @@ export class WorkspaceStore {
   private restored = new Set<string>();
   /** The titles of the notes restored body edits change, as this device knew them: a note may be gone by the answer. */
   private titles = new Map<string, string>();
+  /** The most one request carries. Halved for good each time one is refused as too large: a proxy may take less than the server. */
+  private batchBytes = MAX_BATCH_BYTES;
 
   constructor(
     private readonly userId: string,
@@ -552,16 +556,17 @@ export class WorkspaceStore {
     this.dispatch(step.redo);
   }
 
-  private takeBatch(): Pending[] {
+  /** The ops at the head of the queue that fit in one request, and its size in bytes; one at least. */
+  private takeBatch(): { batch: Pending[]; bytes: number } {
     const batch: Pending[] = [];
     let bytes = 0;
     for (const p of this.pending) {
-      const size = JSON.stringify(p.op).length + 64;
-      if (batch.length && (batch.length >= MAX_BATCH_OPS || bytes + size > MAX_BATCH_BYTES)) break;
+      const size = utf8.encode(JSON.stringify(p.op)).length + 64; // and its opId
+      if (batch.length && (batch.length >= MAX_BATCH_OPS || bytes + size > this.batchBytes)) break;
       batch.push(p);
       bytes += size;
     }
-    return batch;
+    return { batch, bytes };
   }
 
   private async flush(): Promise<void> {
@@ -570,7 +575,7 @@ export class WorkspaceStore {
       this.emit({ connection: 'offline' });
       return;
     }
-    const batch = this.takeBatch();
+    const { batch, bytes } = this.takeBatch();
     for (const p of batch) this.sent.add(p.opId);
     this.sending = true;
     let res: Response;
@@ -595,8 +600,15 @@ export class WorkspaceStore {
       this.retrySend(Number.isFinite(after) && after > 0 ? after * 1000 : undefined);
       return;
     }
+    if (res.status === 413 && batch.length > 1) {
+      // Too large for the server, or for a proxy in front of it: nothing in it was read. The
+      // first half goes now and the rest after it, in order. Each op went out, so none is revised.
+      this.batchBytes = Math.max(1, Math.floor(bytes / 2));
+      void this.flush();
+      return;
+    }
     if (!res.ok) {
-      // The whole batch was refused (too large, invalid). Retrying would fail the same way.
+      // The whole batch was refused (an op too large alone, invalid). Retrying would fail the same way.
       this.settle(batch.map((p) => ({ opId: p.opId, status: 'dropped' as const })));
       this.notify({ tone: 'error', key: 'refused' });
       void this.flush();
@@ -785,9 +797,9 @@ interface Orphan {
   title?: string;
 }
 
-/** A body editor's save: a patch, with the text it leaves the note in. */
+/** A body editor's save: a patch, or the whole body when the patch is too long, with the text it leaves the note in. */
 const isBodyEdit = (p: Pending): p is Pending & { op: Extract<Op, { type: 'note.update' }>; local: { body: string } } =>
-  p.op.type === 'note.update' && p.op.bodyPatch !== undefined && p.local?.body !== undefined;
+  p.op.type === 'note.update' && (p.op.bodyPatch !== undefined || p.op.body !== undefined) && p.local?.body !== undefined;
 
 /** Something new with an id of its own: sent twice, the second is refused ("id already in use"). */
 const isCreate = (p: Pending) => p.op.type.endsWith('.create');

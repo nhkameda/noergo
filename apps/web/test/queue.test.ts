@@ -2,6 +2,7 @@ import { mergeQueues, type Pending } from '@/components/workspace/model';
 import { WorkspaceStore } from '@/components/workspace/store';
 import { BodySync } from '@/components/workspace/text-sync';
 import type { Op } from '@noergo/core/ops/schema';
+import { nBetween } from '@noergo/core/position';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeServer, LANE, NOTE, OTHER, fakeBrowser, field, idb, net, queueKeys, queuedOn, until, type FakeLocks } from './fake-browser';
 
@@ -251,6 +252,24 @@ describe('a body edit restored from the device that cannot apply', () => {
     expect(keys(again)).toEqual(['offlineCopy']);
   });
 
+  it('a whole body (a paste too long for a patch) that meets a newer version is kept in a copy too', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes', [OTHER]: 'Next' });
+    fakeBrowser(server);
+    const paste = '离线写的长段落'.repeat(5000);
+    const typed = await typedOfflineThenClosed(server, NOTE, (b) => `${b}\n\n${paste}`);
+    expect((queuedOn()[0]!.op as { body?: string }).body === typed).toBe(true);
+    server.write(NOTE, 'Notes, changed elsewhere');
+
+    net.setOnline(true);
+    const again = await tab();
+    await until(() => again.getState().unsynced === 0 && server.notes.size === 3, 'the copy on the server');
+    expect(server.body(NOTE)).toBe('Notes, changed elsewhere');
+    const copy = [...server.notes.values()].find((n) => n.id !== NOTE && n.id !== OTHER)!;
+    expect(copy.title).toBe('First (offline copy)');
+    expect(copy.body === typed).toBe(true);
+    expect(keys(again)).toEqual(['offlineCopy']);
+  });
+
   it('an editor that is open still gets its conflict and merges it itself: no copy', async () => {
     const server = new FakeServer({ [NOTE]: 'alpha beta gamma delta epsilon\n\nsecond paragraph' });
     fakeBrowser(server);
@@ -270,5 +289,62 @@ describe('a body edit restored from the device that cannot apply', () => {
     expect(server.body(NOTE)).toBe('rewritten by the agent\n\nsecond paragraph and more');
     expect(server.notes.size).toBe(1);
     expect(keys(store)).not.toContain('offlineCopy');
+  });
+});
+
+describe('the size of a request', () => {
+  const MB2 = 2 * 1024 * 1024;
+  /** `n` new notes in a row, each with `body`. */
+  const notes = (n: number, body: string): Op[] => nBetween('a0', null, n).map((position, i) => ({ type: 'note.create', id: id(i + 1), laneId: LANE, title: `Idea ${i + 1}`, body, place: { position } }));
+  const sent = (server: FakeServer) => server.requests.filter((r) => r.status === 200).flatMap((r) => r.opIds);
+
+  it('is measured in UTF-8 bytes: 50 notes of 15,000 Chinese characters, 750,000 in length and 2.25 MB on the wire, go in more than one', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const c = await tab();
+    const outcomes = await Promise.all(c.dispatch(notes(50, '长'.repeat(15_000))));
+    expect(outcomes.every((o) => o.status === 'applied')).toBe(true);
+    expect(server.notes.size).toBe(51);
+    expect(server.requests.length).toBeGreaterThan(1);
+    expect(server.requests.every((r) => r.status === 200 && r.bytes <= MB2)).toBe(true);
+    expect(sent(server)).toEqual(outcomes.map((o) => o.opId));
+    expect(c.getState().notices).toEqual([]);
+  });
+
+  it('a request refused as too large (a proxy that takes less) is split in two, in order, and nothing is lost', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    server.maxBytes = 200_000;
+    fakeBrowser(server);
+    const c = await tab();
+    net.setOnline(false);
+    c.dispatch(notes(20, 'x'.repeat(20_000))); // 400 kB, under what the store sends at once
+    await until(() => queuedOn().length === 20, 'the queue');
+    const order = queuedOn().map((p) => p.opId);
+    net.setOnline(true);
+    await until(() => c.getState().unsynced === 0, 'every note to go');
+    expect(server.notes.size).toBe(21);
+    expect(server.requests[0]).toMatchObject({ status: 413, opIds: order });
+    expect(server.requests.length).toBeGreaterThan(2);
+    // Each op reached the server once, in the order it was queued.
+    expect(sent(server)).toEqual(order);
+    expect(server.received).toEqual(order);
+    expect(c.getState().notices).toEqual([]);
+  });
+
+  it('an op too large alone is dropped with the usual notice, and the ops around it go', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    server.maxBytes = 50_000;
+    fakeBrowser(server);
+    const c = await tab();
+    net.setOnline(false);
+    const ops = notes(3, 'x'.repeat(10_000));
+    ops[1] = { ...ops[1]!, body: 'x'.repeat(60_000) } as Op;
+    const outcomes = c.dispatch(ops);
+    net.setOnline(true);
+    const [first, big, last] = await Promise.all(outcomes);
+    expect([first!.status, big!.status, last!.status]).toEqual(['applied', 'dropped', 'applied']);
+    expect([...server.notes.keys()]).toEqual([NOTE, id(1), id(3)]);
+    expect(c.getState().notices.map((n) => n.key)).toEqual(['refused']);
+    expect(queuedOn()).toEqual([]);
   });
 });
