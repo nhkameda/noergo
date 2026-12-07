@@ -118,11 +118,13 @@ async function mcp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     return json(res, 401, { error: 'invalid_token' }, { 'www-authenticate': `${CHALLENGE}, error="invalid_token"` });
   }
 
-  const limit = rateLimit(`mcp:${principal.kind}:${principal.id}`, { limit: LIMITS.agentCallsPerMinute, windowSeconds: 60 });
-  if (!limit.ok) {
+  const call = () => rateLimit(`mcp:${principal.kind}:${principal.id}`, { limit: LIMITS.agentCallsPerMinute, windowSeconds: 60 });
+  const limited = (retryAfter: number) => {
     void recordSecurityEvent({ kind: 'mcp_rate_limited', severity: 'low', ip, userId: principal.userId, target: principal.label.slice(0, 200), path: '/mcp' });
-    return json(res, 429, { error: 'rate_limited' }, { 'retry-after': String(limit.retryAfter) });
-  }
+    return json(res, 429, { error: 'rate_limited' }, { 'retry-after': String(retryAfter) });
+  };
+  const limit = call();
+  if (!limit.ok) return limited(limit.retryAfter);
 
   const text = await readBody(req, MCP_BODY_MAX);
   if (text === null) return json(res, 413, { error: 'too_large' });
@@ -131,6 +133,14 @@ async function mcp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     body = JSON.parse(text);
   } catch {
     return json(res, 400, { jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null });
+  }
+  // Protocol 2025-03-26 lets a client send a batch, which the SDK runs all at once: it
+  // counts as one call per message, or one request would carry a hundred.
+  if (Array.isArray(body)) {
+    for (let i = 1; i < body.length; i++) {
+      const more = call();
+      if (!more.ok) return limited(more.retryAfter);
+    }
   }
 
   // Stateless: one server per request. ChatGPT does not echo Mcp-Session-Id, and nothing
