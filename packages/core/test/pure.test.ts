@@ -18,6 +18,34 @@ describe('position', () => {
     expect(isPosition(between('a1', 'a0'))).toBe(true);
   });
 
+  it('takes only keys the library can place next to, from the client as from itself', () => {
+    const id = '0190c2a8-3b1e-7c3a-9d2e-2f1a0b9c8d7e';
+    const moved = (position: string) => opSchema.safeParse({ type: 'note.move', id, laneId: id, place: { position } }).success;
+    // A bad head, an integer part too short for its head, a trailing zero, the smallest key.
+    for (const bad of ['0', 'z', 'a00', 'a', 'b0', 'a0-', `A${'0'.repeat(26)}`, 'a'.repeat(129)]) {
+      expect(isPosition(bad), bad).toBe(false);
+      expect(moved(bad), bad).toBe(false);
+    }
+    const made = [...nBetween(null, null, 20), between(null, 'a0'), between(`z${'z'.repeat(26)}`, null)];
+    // Long keys: squeezing between the same two neighbours again and again.
+    let lo = 'a0';
+    let hi = 'a1';
+    for (let i = 0; i < 300; i++) [lo, hi] = i % 2 ? [lo, between(lo, hi)] : [between(lo, hi), hi];
+    made.push(lo, hi);
+    expect(lo.length).toBeGreaterThan(40);
+    for (const key of made) {
+      expect(isPosition(key), key).toBe(true);
+      expect(moved(key), key).toBe(true);
+    }
+  });
+
+  it('refuses to place next to a bad key with a domain error, never a plain one', () => {
+    for (const [before, after] of [['z', null], [null, '0'], ['a00', 'a1'], ['a0', 'b0']] as const) {
+      expect(() => between(before, after)).toThrow(expect.objectContaining({ name: 'DomainError', code: 'invalid' }));
+    }
+    expect(() => nBetween('z', null, 3)).toThrow(expect.objectContaining({ code: 'invalid' }));
+  });
+
   it('breaks ties by id so every client agrees', () => {
     const a = { position: 'a0', id: 'b' };
     const b = { position: 'a0', id: 'a' };
