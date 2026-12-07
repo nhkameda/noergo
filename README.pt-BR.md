@@ -1,55 +1,112 @@
-<p align="center"><img src="brand/svg/noergo-horizontal.svg" alt="noergo" width="320"></p>
+<p align="center"><img src="brand/svg/noergo-horizontal.svg" alt="noergo" width="300"></p>
 
-<p align="center"><b>Onde seus pensamentos ganham forma.</b><br>
-Cada pensamento mora num quadro e pode ser visto em colunas, em cards ou como mapa mental.<br>
-Converse com o ChatGPT, o Grok ou o Claude: eles raciocinam com você, e o noergo desenha, ao vivo.</p>
+<p align="center"><b>O quadro branco dos seus agentes de IA.</b><br>
+Fale com o ChatGPT, o Claude ou o Grok e veja o mapa mental se desenhar.</p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a> · <a href="https://noergo.com">noergo.com</a></p>
+<p align="center">
+<a href="https://noergo.com">noergo.com</a> ·
+<a href="https://noergo.com/pt/demo">Demonstração ao vivo</a> ·
+<a href="docs/mcp-clients.md">Conectar um agente</a> ·
+<a href="docs/self-hosting.md">Hospedar o seu</a> ·
+<a href="README.md">English</a> ·
+<a href="README.zh-CN.md">中文</a>
+</p>
 
----
+<p align="center">
+<a href="https://github.com/nhkameda/noergo/releases"><img src="https://img.shields.io/github/v/release/nhkameda/noergo?label=release" alt="Última versão"></a>
+<a href="https://github.com/nhkameda/noergo/actions/workflows/ci.yml"><img src="https://github.com/nhkameda/noergo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/nhkameda/noergo" alt="Licença: AGPL-3.0"></a>
+</p>
+
+<p align="center"><a href="https://noergo.com/pt/demo"><img src="docs/img/map-pt.png" alt="Um mapa mental chamado “Lançar a newsletter”: cinco ramos em cinco cores em volta do centro, cada ideia escrita por um agente" width="920"></a></p>
 
 ## O que é
 
-O noergo guarda aquilo em que você está pensando: um projeto, uma viagem, um livro, uma
-decisão. Cada um é um **pensamento**, os pensamentos moram em **quadros**, e um pensamento
-reúne as suas ideias. Você vê um pensamento de três jeitos:
+Você pensa em voz alta com o assistente que já usa. O noergo é onde esse raciocínio fica: o
+assistente acrescenta ideias ao pensamento que está aberto, pendura cada uma na ideia de que
+ela nasceu, e o mapa cresce na sua tela enquanto você fala.
 
-- **Colunas**, como no Trello: cada pensamento é uma coluna, e as ideias são cartões que
-  você arrasta.
-- **Cards**, como numa biblioteca de fotos: cada pensamento é um card com sua capa e sua cor.
-- **Mapa mental**: o pensamento fica no centro, e as ideias saem dele e se ligam.
+Um **pensamento** é qualquer coisa que você está resolvendo: uma viagem, um lançamento, um
+livro. Dá para olhar as ideias dele de três jeitos, e o conteúdo é o mesmo nos três.
 
-Arraste um pensamento até a aba de outro quadro para levá-lo para lá. `[[Wikilinks]]` ligam
-as ideias enquanto você escreve.
+| Colunas | Cards | Mapa mental |
+|---|---|---|
+| Cada pensamento é uma coluna e cada ideia, um card de arrastar. | Cada pensamento é um cartão com capa e cor. | O pensamento fica no meio e as ideias saem dele em ramos. |
 
-## Pense em voz alta com seus agentes
+O que um agente escreve leva o nome dele, aparece destacado na hora em que chega e pode ser
+desfeito. Agente nenhum apaga de vez: o que ele remove vai para a lixeira por 30 dias, e
+antes de cada edição dele numa nota fica guardada uma revisão.
 
-Quem raciocina são os agentes que você já usa: ChatGPT, Grok, Claude e outros. O noergo é a
-imagem desse raciocínio. Os agentes se conectam pelo [MCP](https://modelcontextprotocol.io)
-e leem tudo o que você guarda; enquanto você fala, eles acrescentam ideias ao pensamento
-aberto, ligam uma à outra e anexam imagens. Deixe o mapa mental aberto numa aba e veja-o
-crescer enquanto você fala.
+## Conecte seu agente em um minuto
 
-Fale com o Grok por voz, ou escreva ou dite para o ChatGPT. Cada mudança feita por um agente
-leva o nome dele, e você pode desfazê-la.
+O noergo é um servidor [MCP](https://modelcontextprotocol.io) remoto. Na instância hospedada
+o endereço é:
 
-## Como usar
+```
+https://noergo.com/mcp
+```
 
-O noergo é open source, e este repositório é ele inteiro: não há planos nem nada a pagar.
-
-| | |
+| Assistente | Como |
 |---|---|
-| [noergo.com](https://noergo.com) | A instância mantida pelo autor do projeto. Entre com Google ou Microsoft. |
-| O seu servidor | O mesmo código, com todos os recursos. [Guia de auto-hospedagem](docs/self-hosting.md) (em inglês). |
+| Claude | [Adicionar ao Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=noergo&connectorUrl=https%3A%2F%2Fnoergo.com%2Fmcp): a janela do conector abre preenchida |
+| Claude Code | `claude mcp add --transport http noergo https://noergo.com/mcp`, depois `/mcp` |
+| ChatGPT | Plugins → + → Add custom MCP server. Business, Enterprise e Edu; no Pro, só leitura |
+| Grok | grok.com/connectors → New Connector → Custom |
+| Grok Build, VS Code, Antigravity, Gemini | Um clique ou um comando cada, na [página Agentes](https://noergo.com/pt/agents) |
 
-Cada instância tem uma página de administração, dentro do app, para quem a administra: quem
-pode criar conta, quem pode conectar agentes, quanto cada conta pode guardar, e as próprias
-contas (bloquear e desbloquear, encerrar sessões, revogar agentes).
+O assistente entra sozinho por OAuth 2.1. Você aprova na tela de consentimento do noergo,
+onde dá para deixar a conexão só leitura, e pode encerrá-la quando quiser. Depois abra um
+pensamento e diga algo como:
+
+> Crie no noergo um pensamento chamado "Lançar a newsletter" e monte o mapa: para quem é,
+> as cinco primeiras edições, o ritmo, onde contar.
+
+O [docs/mcp-clients.md](docs/mcp-clients.md) (em inglês) traz as ferramentas e o que cada
+assistente aceita, conforme a documentação de cada um em 7 de dezembro de 2026.
+
+## Hospede o seu
+
+Uma imagem Docker e PostgreSQL 18. A instância própria tem todos os recursos: o noergo não
+tem planos nem nada a pagar.
+
+```sh
+git clone https://github.com/nhkameda/noergo.git && cd noergo
+cp docker/.env.example docker/.env      # preencha; cada segredo: openssl rand -hex 32
+docker compose -f docker/compose.yml --env-file docker/.env --profile caddy up -d
+```
+
+Entre com o endereço que você pôs em `NOERGO_ADMIN_EMAILS`. Ninguém mais cria conta até você
+liberar na página de administração, que também decide quem pode conectar agentes e quanto
+cada conta pode guardar. [Guia de hospedagem](docs/self-hosting.md) ·
+[Configuração](docs/configuration.md) (em inglês)
+
+## Como é feito
+
+- **TypeScript, num repositório só**: um app Next.js, um servidor MCP que é o próprio
+  servidor de autorização OAuth 2.1, um worker e PostgreSQL 18. Nenhum outro serviço para rodar.
+- **Duas paredes entre as contas**: toda consulta filtra pelo espaço de trabalho, e a
+  segurança por linha é forçada no banco e nega quando falta contexto.
+- **Ao vivo**: cada mudança recebe um número de sequência na ordem do commit e chega a toda
+  tela aberta por Server-Sent Events. O que se edita sem conexão espera no navegador e segue
+  quando ela volta.
+- **Às claras**: o [CLAUDE.md](CLAUDE.md) guarda as regras que não aparecem no código, e o
+  [docs/architecture.md](docs/architecture.md), o mapa. O código é escrito com assistência
+  de IA (Claude Code) e revisado pelo mantenedor; toda mudança passa por checagem de tipos,
+  testes unitários, testes de ponta a ponta com Playwright, CodeQL e varredura de segredos.
+
+## O nome
+
+*Noos* (mente) e *ergon* (trabalho), do grego: o trabalho da mente.
 
 ## Situação
 
-No ar no noergo.com: quadros, pensamentos em colunas, cards e mapas mentais, sincronização
-ao vivo entre seus aparelhos e agentes via MCP. O grafo de conhecimento está sendo construído.
+No ar no noergo.com desde outubro de 2026 e publicado como
+[v0.1.0](https://github.com/nhkameda/noergo/releases): quadros, pensamentos em colunas, cards
+e mapas mentais, imagens, compartilhamento por link, sincronização ao vivo entre aparelhos e
+agentes via MCP.
+
+A seguir: o mapa mental desenhado dentro do próprio chat (MCP Apps), modelos de quadro,
+exportar e importar (Markdown, PNG, SVG), app instalável.
 
 ## Contribua
 
@@ -75,13 +132,6 @@ npm run db:dev                        # PostgreSQL 18 local em 127.0.0.1:5434, c
 npm run check                         # tipos, lint, testes, auditoria
 npm run dev                           # web em http://localhost:3041
 ```
-
-Leia o [CLAUDE.md](CLAUDE.md) (as regras que não aparecem no código), o
-[docs/architecture.md](docs/architecture.md) e o [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Segurança
-
-Relate vulnerabilidades em privado: veja o [SECURITY.md](SECURITY.md).
 
 ## Licença
 

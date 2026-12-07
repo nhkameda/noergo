@@ -1,84 +1,130 @@
-<p align="center"><img src="brand/svg/noergo-horizontal.svg" alt="noergo" width="320"></p>
+<p align="center"><img src="brand/svg/noergo-horizontal.svg" alt="noergo" width="300"></p>
 
-<p align="center"><b>让你的想法成形。</b><br>
-每个想法都放在一个看板里，可以按列、按卡片或以思维导图的形式查看。<br>
-和 ChatGPT、Grok 或 Claude 聊一聊：它们和你一起思考，noergo 实时把它画出来。</p>
+<p align="center"><b>你的 AI 智能体的白板。</b><br>
+和 ChatGPT、Claude 或 Grok 说话，看思维导图自己画出来。</p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português</a> · <a href="https://noergo.com">noergo.com</a></p>
+<p align="center">
+<a href="https://noergo.com/zh">noergo.com</a> ·
+<a href="https://noergo.com/zh/demo">在线演示</a> ·
+<a href="docs/mcp-clients.md">连接智能体</a> ·
+<a href="docs/self-hosting.md">自己部署</a> ·
+<a href="README.md">English</a> ·
+<a href="README.pt-BR.md">Português</a>
+</p>
 
----
+<p align="center">
+<a href="https://github.com/nhkameda/noergo/releases"><img src="https://img.shields.io/github/v/release/nhkameda/noergo?label=release" alt="最新版本"></a>
+<a href="https://github.com/nhkameda/noergo/actions/workflows/ci.yml"><img src="https://github.com/nhkameda/noergo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/nhkameda/noergo" alt="许可证：AGPL-3.0"></a>
+</p>
+
+<p align="center"><a href="https://noergo.com/zh/demo"><img src="docs/img/map-zh.png" alt="一张名为“办一份周刊”的思维导图：中心周围五个分支、五种颜色，每个点子都由智能体写下" width="920"></a></p>
 
 ## 这是什么
 
-noergo 存放你正在思考的事：一个项目、一次旅行、一本书、一个决定。每一件都是一个**想法**，
-想法放在**看板**里，每个想法汇集它的点子。一个想法有三种看法：
+你和平时在用的助手边说边想，noergo 负责把想到的东西留下来：助手往你打开的想法里添点子，
+把每个点子挂在它的来处，你说着话，导图就在屏幕上长出来。
 
-- **列**，像 Trello：每个想法是一列，点子是可以拖动的卡片。
-- **卡片**，像相册：每个想法是一张带封面和颜色的卡片。
-- **思维导图**：想法位于中心，点子从中展开并相互连接。
+一个**想法**就是你正在琢磨的一件事：一次旅行、一次发布、一本书。它的点子有三种看法，
+内容是同一份。
 
-把一个想法拖到另一个看板的标签上，就能把它移过去。输入 `[[双链]]` 就能把点子连起来。
+| 列 | 卡片 | 思维导图 |
+|---|---|---|
+| 每个想法是一列，每个点子是一张可以拖动的卡片。 | 每个想法是一张带封面和颜色的卡片。 | 想法在中间，点子向四周分出枝来。 |
 
-## 和你的智能体一起出声思考
+智能体写下的内容都署着它的名字，到达时会高亮显示，也可以撤销。智能体不会彻底删除任何
+东西：它移除的内容在回收站里保留 30 天，它每次修改笔记之前，都会先存一个版本。
 
-负责思考的是你已经在用的智能体：ChatGPT、Grok、Claude 等。noergo 是这些思考的图像。
-智能体通过 [MCP](https://modelcontextprotocol.io) 连接，能读取你保存的一切；你说话时，
-它们会往打开的想法里添加点子、把点子连起来、附上图片。把思维导图留在一个标签页里，
-你说着话，就能看着它长出来。
+## 一分钟连接你的智能体
 
-和 Grok 语音交谈，或者给 ChatGPT 打字、口述。智能体做的每一处修改都署有它的名字，
-并且可以撤销。
+noergo 是一个远程 [MCP](https://modelcontextprotocol.io) 服务器。托管实例的地址是：
 
-## 使用方式
+```
+https://noergo.com/mcp
+```
 
-noergo 是开源项目，本仓库就是它的全部：没有套餐，也无需付费。
-
-| | |
+| 助手 | 怎么连 |
 |---|---|
-| [noergo.com](https://noergo.com) | 由项目维护者运行的实例。使用 Google 或 Microsoft 登录。 |
-| 你自己的服务器 | 同样的代码，所有功能。[自托管指南](docs/self-hosting.md)（英文）。 |
+| Claude | [添加到 Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=noergo&connectorUrl=https%3A%2F%2Fnoergo.com%2Fmcp)：连接器窗口打开时已经填好 |
+| Claude Code | `claude mcp add --transport http noergo https://noergo.com/mcp`，然后 `/mcp` |
+| ChatGPT | Plugins → + → Add custom MCP server。仅 Business、Enterprise 和 Edu；Pro 只能读取 |
+| Grok | grok.com/connectors → New Connector → Custom |
+| Grok Build、VS Code、Antigravity、Gemini | 各自一次点击或一条命令，见[智能体页面](https://noergo.com/zh/agents) |
 
-每个实例在应用内都有一个管理页面，供管理员使用：谁可以注册、谁可以连接智能体、每个账号能存多少，
-以及账号本身（停用与重新启用、在所有设备上退出、撤销智能体）。
+助手会自己通过 OAuth 2.1 登录。你在 noergo 的授权页面上确认，可以把这次连接设为只读，
+也可以随时断开。然后打开一个想法，对它说：
 
-## 当前状态
+> 在 noergo 里新建一个想法，叫“办一份周刊”，把导图搭出来：写给谁、前五期、节奏、去哪里说。
 
-noergo.com 已经上线：看板、按列、卡片和思维导图查看的想法、多设备间的实时同步，以及通过 MCP
-连接的智能体。知识图谱正在构建中。
+[docs/mcp-clients.md](docs/mcp-clients.md)（英文）列出了全部工具，以及各家助手在
+2026 年 12 月 7 日的文档里写明支持什么。
+
+## 自己部署
+
+一个 Docker 镜像，加上 PostgreSQL 18。自己部署的实例功能齐全：noergo 没有套餐，也不收费。
+
+```sh
+git clone https://github.com/nhkameda/noergo.git && cd noergo
+cp docker/.env.example docker/.env      # 填好；每个密钥：openssl rand -hex 32
+docker compose -f docker/compose.yml --env-file docker/.env --profile caddy up -d
+```
+
+用你写在 `NOERGO_ADMIN_EMAILS` 里的邮箱登录。在你到管理页面放开之前，别人不能注册；谁可以
+连接智能体、每个账号能存多少，也在那里决定。[部署指南](docs/self-hosting.md) ·
+[配置说明](docs/configuration.md)（英文）
+
+## 怎么做的
+
+- **TypeScript，一个仓库**：一个 Next.js 应用，一个自带 OAuth 2.1 授权服务器的 MCP
+  服务器，一个 worker，再加 PostgreSQL 18。不需要运行别的服务。
+- **账号之间有两道墙**：每条查询都按工作区过滤；数据库里强制启用行级安全，缺少上下文时
+  一律拒绝。
+- **实时**：每次改动按提交顺序拿到一个序号，通过 Server-Sent Events 送到每一个打开的
+  屏幕。离线时的修改先留在浏览器里，恢复连接后发出。
+- **公开**：[CLAUDE.md](CLAUDE.md) 记录代码里看不出来的规则，
+  [docs/architecture.md](docs/architecture.md) 是整体结构。代码在 AI 辅助下编写
+  （Claude Code），由维护者审查；每次改动都要通过类型检查、单元测试、Playwright
+  端到端测试、CodeQL 和密钥扫描。
+
+## 名字
+
+希腊语的 *noos*（心智）加 *ergon*（工作）：心智的工作。
+
+## 现状
+
+2026 年 10 月起在 noergo.com 上线，已发布
+[v0.1.0](https://github.com/nhkameda/noergo/releases)：看板，想法的列、卡片和思维导图
+三种视图，图片，链接分享，多设备实时同步，以及通过 MCP 接入的智能体。
+
+接下来：直接画在聊天窗口里的思维导图（MCP Apps）、看板模板、导出和导入
+（Markdown、PNG、SVG）、可安装的应用。
 
 ## 参与贡献
 
-noergo 随着使用者的想法一起成长。
+noergo 靠使用者的想法成长。
 
-- **想法和问题**：在 [Discussions](https://github.com/nhkameda/noergo/discussions) 里提出。
+- **想法和问题**：到 [Discussions](https://github.com/nhkameda/noergo/discussions)。
   得到关注的想法会变成 issue。
-- **缺陷**：在 [Issues](https://github.com/nhkameda/noergo/issues) 里报告。
-- **代码和翻译**：请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)；小的 pull request，带测试，
-  三种语言，并签署 DCO。
-- **漏洞**：请私下报告，不要发 issue；见 [SECURITY.md](SECURITY.md)。
+- **缺陷**：到 [Issues](https://github.com/nhkameda/noergo/issues)。
+- **代码和翻译**：先读 [CONTRIBUTING.md](CONTRIBUTING.md)；小的 pull request，带测试，
+  覆盖三种语言，并签署 DCO。
+- **安全漏洞**：请私下报告，不要开 issue；见 [SECURITY.md](SECURITY.md)。
 
 所有参与者都遵守[行为准则](CODE_OF_CONDUCT.md)。
 
 ## 开发
 
-需要：Node.js 22、PostgreSQL 18（Homebrew 的 `postgresql@18`，或设置 `PG_BIN`）。
+环境要求：Node.js 22、PostgreSQL 18（Homebrew 的 `postgresql@18`，或设置 `PG_BIN`）。
 
 ```sh
 npm install
 git config core.hooksPath .githooks   # 提交前用 gitleaks 检查密钥
-npm run db:dev                        # 本地 PostgreSQL 18，127.0.0.1:5434，已建好表结构
-npm run check                         # 类型检查、lint、测试、依赖审计
-npm run dev                           # web 运行在 http://localhost:3041
+npm run db:dev                        # 本地 PostgreSQL 18，127.0.0.1:5434，已建好 schema
+npm run check                         # 类型检查、lint、测试、审计
+npm run dev                           # web 在 http://localhost:3041
 ```
-
-请阅读 [CLAUDE.md](CLAUDE.md)（代码里看不出来的规则）、
-[docs/architecture.md](docs/architecture.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-## 安全
-
-请私下报告漏洞，见 [SECURITY.md](SECURITY.md)。
 
 ## 许可证
 
-[AGPL-3.0](LICENSE)。如果你把修改过的 noergo 作为网络服务运行，必须向其用户提供源代码。
-noergo 的名称和标志不在许可范围内，见 [brand/TRADEMARK.md](brand/TRADEMARK.md)。
+[AGPL-3.0](LICENSE)。如果你把修改过的 noergo 作为网络服务运行，必须向它的用户提供源代码。
+noergo 的名称和标志不在许可范围内：见 [brand/TRADEMARK.md](brand/TRADEMARK.md)。
