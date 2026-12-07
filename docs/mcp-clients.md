@@ -51,11 +51,10 @@ can use a personal token as the `authorization` of that tool.
 
 Read: `search`, `fetch` (the pair ChatGPT's deep research expects), `list_boards`,
 `get_thought`, `get_open_thought`, `get_recent_activity`. Write: `create_board`,
-`create_thought`, `update_thought`, `add_notes`, `update_note`, `append_to_note`,
-`edit_note_text`, `connect_notes`, `disconnect_notes`, `move_note`, `place_ideas`,
-`organize_map`, `archive_note`. Every tool
-has `readOnlyHint`, `destructiveHint` and `openWorldHint`, so clients can ask before a
-change.
+`update_board`, `create_thought`, `update_thought`, `add_notes`, `update_note`,
+`append_to_note`, `edit_note_text`, `connect_notes`, `disconnect_notes`, `move_note`,
+`place_ideas`, `organize_map`, `archive_note`. Every tool has `readOnlyHint`,
+`destructiveHint` and `openWorldHint`, so clients can ask before a change.
 
 For a mind map spoken aloud, the agent calls `get_open_thought` (the thought the person
 has on screen) and then `add_notes` with a few ideas at a time, each hanging from the
