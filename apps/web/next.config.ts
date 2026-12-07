@@ -23,6 +23,10 @@ const config: NextConfig = {
   // next dev would otherwise write an AGENTS.md here; CLAUDE.md already points agents at
   // the docs bundled in node_modules/next/dist/docs.
   agentRules: false,
+  // The development indicator (Next 16.5) announces "Rendering..." as role="status", next to
+  // the app's own status messages: a screen reader hears both, and the end-to-end tests,
+  // which run on next dev and look for the status of a save, find two.
+  devIndicators: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
