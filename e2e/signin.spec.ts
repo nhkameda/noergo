@@ -33,6 +33,16 @@ test('changing language on the sign-in page keeps where the person was going, qu
   await expect(page.getByRole('navigation', { name: 'Idioma' }).getByRole('link', { name: 'English' })).toHaveAttribute('href', `/en/signin?callbackUrl=${encodeURIComponent('/pt/agents')}`);
 });
 
+test('a provider is drawn with or without ?sso=1 unless the instance unlists it, and the language links keep the mark', async ({ page }) => {
+  // This instance lists its provider (no AUTH_OIDC_UNLISTED): the button is there both ways.
+  await page.goto('/en/signin');
+  await expect(page.getByRole('button', { name: 'Continue with Test IdP' })).toBeVisible();
+  await page.goto('/en/signin?sso=1');
+  await expect(page.getByRole('button', { name: 'Continue with Test IdP' })).toBeVisible();
+  const portuguese = page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: 'Português' });
+  await expect(portuguese).toHaveAttribute('href', `/pt/signin?callbackUrl=${encodeURIComponent('/pt/app')}&sso=1`);
+});
+
 test('the OAuth metadata announces the documentation, the privacy notice and the terms', async ({ request }) => {
   const as = await (await request.get('/.well-known/oauth-authorization-server')).json();
   expect(as).toMatchObject({ op_policy_uri: PRIVACY, op_tos_uri: TERMS });

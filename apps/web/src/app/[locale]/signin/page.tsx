@@ -7,6 +7,7 @@ import { auth, signIn, signInOptions } from '@/auth';
 import { getPathname, redirect } from '@/i18n/navigation';
 import { SOURCE_URL } from '@/lib/env';
 import { safeReturnPath } from '@/lib/return-path';
+import { isOn, listedOptions } from '@/lib/signin-options';
 
 const LINK = { color: 'var(--nr-primary)', textUnderlineOffset: '0.2em' } as const;
 
@@ -72,10 +73,16 @@ export default async function SignInPage({ params, searchParams }: { params: Pro
   const q = target.indexOf('?');
   const targetPath = q < 0 ? target : target.slice(0, q);
   const targetQuery = q < 0 ? '' : target.slice(q);
+  // A provider kept off the page (AUTH_OIDC_UNLISTED) shows its button on /signin?sso=1.
+  const sso = query.sso === '1';
   const signInIn = (l: Locale) =>
-    getPathname({ href: { pathname: '/signin', query: { callbackUrl: targetPath === appPath ? getPathname({ href: '/app', locale: l }) + targetQuery : target } }, locale: l });
+    getPathname({
+      href: { pathname: '/signin', query: { callbackUrl: targetPath === appPath ? getPathname({ href: '/app', locale: l }) + targetQuery : target, ...(sso ? { sso: '1' } : {}) } },
+      locale: l,
+    });
   const reason = reasonOf(query.error);
-  const options = signInOptions();
+  const configured = signInOptions();
+  const options = listedOptions(configured, { unlisted: isOn(process.env.AUTH_OIDC_UNLISTED), sso });
   const open = (await instanceSettings()).signup === 'open';
   const legal = legalUrls();
   const link = (href: string) => (chunks: React.ReactNode) => (
@@ -97,7 +104,7 @@ export default async function SignInPage({ params, searchParams }: { params: Pro
             {t(`errors.${reason}`)}
           </p>
         )}
-        {options.length === 0 && <p className="nr-aviso">{t('notConfigured')}</p>}
+        {configured.length === 0 && <p className="nr-aviso">{t('notConfigured')}</p>}
         {options.map((o) => (
           <form
             key={o.id}

@@ -29,6 +29,7 @@ alone, so nobody can promote themselves or lock everyone out from the screen.
 | `AUTH_MICROSOFT_ENTRA_ID_TENANT` | `common` | `common` takes personal and work accounts; a tenant id restricts sign-in to that organisation. |
 | `AUTH_OIDC_ISSUER`, `AUTH_OIDC_ID`, `AUTH_OIDC_SECRET` | — | Any OpenID Connect provider (Authentik, Keycloak…). |
 | `AUTH_OIDC_NAME` | `SSO` | Label of its button. |
+| `AUTH_OIDC_UNLISTED` | — | `true`: that provider has no button on the sign-in page and is reached at `/signin?sso=1`. For a provider few people use. It hides nothing: whoever has an account there signs in, under the same sign-up rule as everyone. |
 | `STORAGE` | `local` | `local` (the `files` volume) or `s3`. |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | — | Any S3-compatible storage. |
 | `NOERGO_ATTACHMENTS_ORIGIN` | — | Origin files are served from; allowed in the Content-Security-Policy. |
