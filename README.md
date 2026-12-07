@@ -1,55 +1,110 @@
-<p align="center"><img src="brand/svg/noergo-horizontal.svg" alt="noergo" width="320"></p>
+<p align="center"><img src="brand/svg/noergo-horizontal.svg" alt="noergo" width="300"></p>
 
-<p align="center"><b>Where your thoughts take shape.</b><br>
-Each thought lives on a board and can be seen as columns, as cards or as a mind map.<br>
-Talk it through with ChatGPT, Grok or Claude: they do the thinking with you, and noergo draws it, live.</p>
+<p align="center"><b>The whiteboard for your AI agents.</b><br>
+Talk to ChatGPT, Claude or Grok and watch the mind map draw itself.</p>
 
-<p align="center"><a href="README.pt-BR.md">Português</a> · <a href="README.zh-CN.md">中文</a> · <a href="https://noergo.com">noergo.com</a></p>
+<p align="center">
+<a href="https://noergo.com">noergo.com</a> ·
+<a href="https://noergo.com/demo">Live demo</a> ·
+<a href="docs/mcp-clients.md">Connect an agent</a> ·
+<a href="docs/self-hosting.md">Self-host</a> ·
+<a href="README.pt-BR.md">Português</a> ·
+<a href="README.zh-CN.md">中文</a>
+</p>
 
----
+<p align="center">
+<a href="https://github.com/nhkameda/noergo/releases"><img src="https://img.shields.io/github/v/release/nhkameda/noergo?label=release" alt="Latest release"></a>
+<a href="https://github.com/nhkameda/noergo/actions/workflows/ci.yml"><img src="https://github.com/nhkameda/noergo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/nhkameda/noergo" alt="License: AGPL-3.0"></a>
+</p>
+
+<p align="center"><a href="https://noergo.com/demo"><img src="docs/img/map-en.png" alt="A mind map called “Launch the newsletter”: five branches in five colours around the centre, every idea written by an agent" width="920"></a></p>
 
 ## What it is
 
-noergo keeps what you are thinking about: a project, a trip, a book, a decision. Each one
-is a **thought**, thoughts live on **boards**, and a thought holds its ideas. You can look at
-a thought three ways:
+You think out loud with the assistant you already use. noergo is where that thinking lands:
+the assistant adds ideas to the thought you have open, hangs each one from its parent, and
+the map grows on your screen while you speak.
 
-- **Columns**, like Trello: each thought is a column, its ideas are cards you drag around.
-- **Cards**, like a photo library: each thought is a tile with its cover and colour.
-- **Mind map**: the thought sits in the middle, its ideas branch out and connect.
+A **thought** is anything you are working out: a trip, a launch, a book. Its ideas can be
+looked at three ways, and it is the same content in all of them.
 
-Drag a thought onto another board's tab to move it there. `[[Wikilinks]]` connect ideas as
-you type.
+| Columns | Cards | Mind map |
+|---|---|---|
+| Each thought is a column and each idea a card you drag. | Each thought is a tile with its cover and colour. | The thought sits in the middle and its ideas branch out. |
 
-## Think out loud with your agents
+What an agent writes carries its name, shows up highlighted as it arrives, and can be
+undone. An agent never deletes for good: what it removes goes to the trash for 30 days, and
+a revision is kept before each of its edits to a note.
 
-The reasoning comes from the agents you already use: ChatGPT, Grok, Claude and others.
-noergo is the picture of it. Agents connect over [MCP](https://modelcontextprotocol.io) and
-read everything you keep; while you talk, they add ideas to the thought you have open,
-connect them and attach pictures. Leave the mind map open in a tab and watch it grow as you
-speak.
+## Connect your agent in a minute
 
-Talk to Grok by voice, or type or dictate to ChatGPT. Every change an agent makes carries
-its name, and you can undo it.
+noergo is a remote [MCP](https://modelcontextprotocol.io) server. On the hosted instance its
+address is:
 
-## Use it
+```
+https://noergo.com/mcp
+```
 
-noergo is open source, and this repository is the whole of it: there are no plans and
-nothing to pay.
-
-| | |
+| Assistant | How |
 |---|---|
-| [noergo.com](https://noergo.com) | The instance the maintainer runs. Sign in with Google or Microsoft. |
-| Your own server | The same code, every feature. [Self-hosting guide](docs/self-hosting.md). |
+| Claude | [Add to Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=noergo&connectorUrl=https%3A%2F%2Fnoergo.com%2Fmcp): the connector dialog opens filled in |
+| Claude Code | `claude mcp add --transport http noergo https://noergo.com/mcp`, then `/mcp` |
+| ChatGPT | Plugins → + → Add custom MCP server. Business, Enterprise and Edu; Pro reads only |
+| Grok | grok.com/connectors → New Connector → Custom |
+| Grok Build, VS Code, Antigravity, Gemini | One click or one command each, on the [Agents page](https://noergo.com/agents) |
 
-Each instance has an administration page, inside the app, for its administrators: who may
-sign up, who may connect agents, how much each account may store, and the accounts
-themselves (block and unblock, sign out everywhere, revoke agents).
+The assistant signs in with OAuth 2.1 by itself. You approve on noergo's consent page, where
+you can make the connection read-only, and you can end it at any time. Then open a thought
+and say something like:
+
+> Create a thought in noergo called "Launch the newsletter" and map it out: who it is for,
+> the first five issues, the rhythm, where to tell people.
+
+[docs/mcp-clients.md](docs/mcp-clients.md) has the tools and what each assistant supports,
+as their documentation said on 7 December 2026.
+
+## Run your own
+
+One Docker image and PostgreSQL 18. A self-hosted instance has every feature: noergo has no
+plans and nothing to pay.
+
+```sh
+git clone https://github.com/nhkameda/noergo.git && cd noergo
+cp docker/.env.example docker/.env      # fill it in; every secret: openssl rand -hex 32
+docker compose -f docker/compose.yml --env-file docker/.env --profile caddy up -d
+```
+
+Sign in with the address you put in `NOERGO_ADMIN_EMAILS`. Nobody else can create an account
+until you say so on the administration page, which also decides who may connect agents and
+how much each account may store. [Self-hosting guide](docs/self-hosting.md) ·
+[Configuration](docs/configuration.md)
+
+## How it is built
+
+- **TypeScript, in one repository**: a Next.js app, an MCP server that is its own OAuth 2.1
+  authorization server, a worker, and PostgreSQL 18. No other service to run.
+- **Two walls between accounts**: every query filters by workspace, and row-level security
+  is forced in the database and fails closed.
+- **Live**: each change gets a sequence number in commit order and reaches every open screen
+  over Server-Sent Events. Edits made offline wait in the browser and are sent on reconnect.
+- **In the open**: [CLAUDE.md](CLAUDE.md) holds the rules that are not visible in the code,
+  and [docs/architecture.md](docs/architecture.md) the map. The code is written with AI
+  assistance (Claude Code) and reviewed by the maintainer; every change goes through type
+  checks, unit tests, Playwright end-to-end tests, CodeQL and a secret scan.
+
+## The name
+
+*Noos* (mind) and *ergon* (work), from the Greek: the work of the mind.
 
 ## Status
 
-Live on noergo.com: boards, thoughts as columns, cards and mind maps, live sync across your
-devices, and agents over MCP. The knowledge graph is being built.
+Live on noergo.com since October 2026 and released as
+[v0.1.0](https://github.com/nhkameda/noergo/releases): boards, thoughts as columns, cards
+and mind maps, pictures, sharing by link, live sync across devices, agents over MCP.
+
+Next: the mind map drawn inside the chat itself (MCP Apps), board templates, export and
+import (Markdown, PNG, SVG), an installable app.
 
 ## Contribute
 
@@ -76,15 +131,8 @@ npm run check                         # typecheck, lint, tests, audit
 npm run dev                           # web on http://localhost:3041
 ```
 
-Read [CLAUDE.md](CLAUDE.md) (the rules that are not visible in the code),
-[docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Security
-
-Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
-
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified noergo as a network service, you must offer its
-source to its users. The noergo name and logo are not covered by the license — see
+source to its users. The noergo name and logo are not covered by the license: see
 [brand/TRADEMARK.md](brand/TRADEMARK.md).
