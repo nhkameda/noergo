@@ -9,21 +9,9 @@ import { IconCheck, IconClose, IconFold, IconImage, IconUnfold } from './icons';
 import { Markdown } from './Markdown';
 import { boardsOf, fold, lanesOf, locate, type Data } from './model';
 import { pictureRatio, pictureSrc, sendPicture } from './picture';
-import { makePatch, mapCaret, rebase } from './text-sync';
+import { BodySync, mapCaret, type BodyField } from './text-sync';
 import { columnTree, noteKey } from './tree';
 import { Swatches } from './ui';
-
-/** The editor's view of the body: what the text was rebased on, and whether a save is out. */
-interface BodySync {
-  el: HTMLTextAreaElement;
-  version: number;
-  body: string;
-  inflight: boolean;
-  composing: boolean;
-  timer: ReturnType<typeof setTimeout> | null;
-}
-
-const SAVE_AFTER_MS = 700;
 
 function replaceText(el: HTMLTextAreaElement, before: string, after: string) {
   const focused = document.activeElement === el;
@@ -32,9 +20,16 @@ function replaceText(el: HTMLTextAreaElement, before: string, after: string) {
   if (focused) el.setSelectionRange(mapCaret(before, after, start), mapCaret(before, after, end));
 }
 
+const textareaField = (el: HTMLTextAreaElement): BodyField => ({
+  get value() {
+    return el.value;
+  },
+  replace: (before, after) => replaceText(el, before, after),
+});
+
 /**
  * The body, edited as Markdown text. The textarea owns its text (no React state per
- * keystroke); saves are patches against the last body the server confirmed, and whatever
+ * keystroke); saves are patches queued at once (BodySync in text-sync.ts), and whatever
  * arrives from elsewhere (an agent appending, another tab) is merged under the caret.
  */
 export function BodyEditor({ note, onWikilink }: { note: NoteDto; onWikilink: (target: string) => void }) {
@@ -49,61 +44,8 @@ export function BodyEditor({ note, onWikilink }: { note: NoteDto; onWikilink: (t
   // While unsaved text is shown in preview, the snapshot of it; null shows the note's body.
   const [previewText, setPreviewText] = useState<string | null>(null);
 
-  const save = useCallback(() => {
-    const run = async (): Promise<void> => {
-      const s = sync.current;
-      if (!s) return;
-      if (s.timer) clearTimeout(s.timer);
-      s.timer = null;
-      if (s.inflight || s.composing) return;
-      const sent = s.el.value;
-      if (sent === s.body) return;
-      s.inflight = true;
-      const [outcome] = store.dispatch(
-        {
-          type: 'note.update',
-          id: note.id,
-          baseVersion: s.version,
-          bodyPatch: makePatch(s.body, sent),
-        },
-        { local: { body: sent }, quiet: true },
-      );
-      const r = await outcome!;
-      s.inflight = false;
-      const local = s.el.value;
-      if (r.status === 'applied') {
-        const cur = store.note(note.id);
-        if (cur?.body !== undefined) {
-          const { text } = rebase(sent, local, cur.body);
-          s.version = cur.version;
-          s.body = cur.body;
-          if (text !== local) replaceText(s.el, local, text);
-        }
-      } else if (r.status === 'conflict') {
-        const current = r.error.details?.current as NoteDto | undefined;
-        if (current?.body !== undefined) {
-          const { text, clean } = rebase(s.body, local, current.body);
-          s.version = current.version;
-          s.body = current.body;
-          if (text !== local) replaceText(s.el, local, text);
-          store.notify({
-            tone: clean ? 'info' : 'error',
-            key: clean ? 'merged' : 'conflict',
-          });
-        }
-      }
-      setPreviewText(null);
-      if (r.status !== 'rejected' && r.status !== 'dropped' && s.el.value !== s.body) s.timer = setTimeout(() => void run(), SAVE_AFTER_MS);
-    };
-    return run();
-  }, [store, note.id]);
-
-  const schedule = () => {
-    const s = sync.current;
-    if (!s) return;
-    if (s.timer) clearTimeout(s.timer);
-    s.timer = setTimeout(() => void save(), SAVE_AFTER_MS);
-  };
+  const save = useCallback(() => sync.current?.save(), []);
+  const schedule = () => sync.current?.schedule();
 
   // Long bodies travel as excerpts: fetch the whole note when it opens.
   useEffect(() => {
@@ -118,39 +60,35 @@ export function BodyEditor({ note, onWikilink }: { note: NoteDto; onWikilink: (t
     const el = ta.current;
     if (!el || sync.current || note.body === undefined) return;
     el.value = note.body;
-    sync.current = {
-      el,
-      version: note.version,
-      body: note.body,
-      inflight: false,
-      composing: false,
-      timer: null,
-    };
-  }, [note.body, note.version]);
+    sync.current = new BodySync(store, note.id, textareaField(el), { body: note.body, version: note.version }, () => setPreviewText(null));
+  }, [store, note.id, note.body, note.version]);
 
   // A newer body from elsewhere: carry the unsaved edits over to it.
   useEffect(() => {
-    const s = sync.current;
-    if (!s || s.inflight || s.composing || note.body === undefined || note.version <= s.version) return;
-    const local = s.el.value;
-    const { text } = rebase(s.body, local, note.body);
-    s.version = note.version;
-    s.body = note.body;
-    if (text !== local) replaceText(s.el, local, text);
+    sync.current?.catchUp({ body: note.body, version: note.version });
   }, [note.version, note.body]);
 
-  // Closing the note sends what is left.
-  useEffect(
-    () => () => {
-      void save();
-    },
-    [save],
-  );
+  // Closing the note queues what is left; so does leaving the page (a reload, a closed tab,
+  // a phone putting the browser away) before the pause after typing.
+  useEffect(() => {
+    const away = () => save();
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    window.addEventListener('pagehide', away);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', away);
+      document.removeEventListener('visibilitychange', hidden);
+      save();
+    };
+  }, [save]);
 
   const toPreview = () => {
     const s = sync.current;
-    setPreviewText(s && s.el.value !== s.body ? s.el.value : null);
-    void save();
+    const text = ta.current?.value;
+    setPreviewText(s && text !== undefined && text !== s.body ? text : null);
+    save();
     setMode('preview');
   };
   const toEdit = () => {
@@ -180,7 +118,7 @@ export function BodyEditor({ note, onWikilink }: { note: NoteDto; onWikilink: (t
         maxLength={LIMITS.noteBody}
         spellCheck
         onInput={schedule}
-        onBlur={() => void save()}
+        onBlur={save}
         onCompositionStart={() => sync.current && (sync.current.composing = true)}
         onCompositionEnd={() => {
           if (sync.current) sync.current.composing = false;
