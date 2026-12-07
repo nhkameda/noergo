@@ -93,6 +93,22 @@ describe('the tree of a thought', () => {
     expect(loop.depth.get(`n${N - 2}`)).toBe(N - 1);
     expect(loop.order).toHaveLength(N);
   });
+
+  it('hangs 50,000 ideas from one, in column order, at once', () => {
+    const N = 50_000;
+    const kids = Array.from({ length: N }, (_, i) => `k${i}`);
+    const column = [{ key: 'p', collapsed: true }, ...kids.map((key) => ({ key, collapsed: false }))];
+    const edges: TreeEdge[] = [{ id: 'a', from: R, to: 'p' }, ...kids.map((k, i) => ({ id: `c${String(i).padStart(6, '0')}`, from: 'p', to: k }))];
+    const t0 = performance.now();
+    const t = laneTree(R, column, edges);
+    // About 30 ms here; copying the list of what hangs from it for each one took seconds.
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(t.order).toEqual(['p', ...kids]);
+    expect(t.depth.get(`k${N - 1}`)).toBe(1);
+    expect(t.below('p')).toHaveLength(N);
+    expect(t.folded.get('p')).toHaveLength(N);
+    expect(t.hidden.size).toBe(N);
+  });
 });
 
 describe('levels on show', () => {

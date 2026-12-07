@@ -49,7 +49,10 @@ export function laneTree(rootKey: string, items: readonly TreeItem[], edges: rea
   const kids = new Map<string, string[]>();
   for (const it of items) {
     const p = parent.get(it.key);
-    if (p) kids.set(p, [...(kids.get(p) ?? []), it.key]);
+    if (!p) continue;
+    const list = kids.get(p);
+    if (list) list.push(it.key);
+    else kids.set(p, [it.key]);
   }
   const order: string[] = [];
   const depth = new Map<string, number>();

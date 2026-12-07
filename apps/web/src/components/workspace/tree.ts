@@ -58,7 +58,10 @@ export function linksByLane(data: Pick<Data, 'notes' | 'links'>): Map<string, Li
   for (const l of data.links.values()) {
     if (l.deletedAt !== null || l.to.kind !== 'note') continue;
     const laneId = data.notes.get(l.to.id)?.laneId;
-    if (laneId) out.set(laneId, [...(out.get(laneId) ?? []), l]);
+    if (!laneId) continue;
+    const list = out.get(laneId);
+    if (list) list.push(l);
+    else out.set(laneId, [l]);
   }
   return out;
 }
