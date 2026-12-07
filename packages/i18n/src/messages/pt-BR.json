@@ -279,6 +279,8 @@
       "openColumn": "Mapa de “{title}”",
       "kicker": "Mapa do pensamento",
       "back": "Voltar ao quadro",
+      "failed": "Não foi possível desenhar este mapa.",
+      "close": "Fechar o mapa",
       "organize": "Organizar",
       "layout": {
         "title": "Layout",

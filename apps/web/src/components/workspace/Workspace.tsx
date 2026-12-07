@@ -12,6 +12,7 @@ import { BoardLookPanel, useBoardLook, type BoardLookTarget } from './BoardLook'
 import { BoardStrip } from './BoardStrip';
 import { CommandPalette } from './CommandPalette';
 import { takePicture } from './cover-client';
+import { Contained } from './Contained';
 import { CustomizePanel, type CustomizeTarget } from './Customize';
 import { Gallery } from './Gallery';
 import { isComposing, isEditable, OWNER, useWorkspace, WorkspaceContext, type Abilities, type ShareTarget, type WorkspaceApi } from './context';
@@ -527,7 +528,21 @@ export function Workspace({
           ) : view === 'due' ? (
             <DueList data={data} />
           ) : map ? (
-            <LaneMap key={map.id} data={data} laneId={map.id} blocked={palette || !!openNoteVisible || !!customizing || !!lookingAt} covered={palette || !!customizing || !!lookingAt} onClose={closeMap} />
+            // A map that fails to draw takes only itself down: the way back to the board stays.
+            <Contained
+              key={map.id}
+              resetKey={map.id}
+              fallback={
+                <div className="nr-vazio" role="alert">
+                  <span>{t('map.failed')}</span>
+                  <button type="button" className="nr-btn nr-btn--sm" onClick={closeMap}>
+                    {t('map.close')}
+                  </button>
+                </div>
+              }
+            >
+              <LaneMap data={data} laneId={map.id} blocked={palette || !!openNoteVisible || !!customizing || !!lookingAt} covered={palette || !!customizing || !!lookingAt} onClose={closeMap} />
+            </Contained>
           ) : boardId && layout === 'cards' ? (
             <Gallery data={data} boardId={boardId} hideDone={hideDone} onOpen={revealLane} />
           ) : boardId ? (
