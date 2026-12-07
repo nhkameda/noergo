@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { rateLimit, rateLimitAnonymous, resetRateLimits, type RateLimit } from '../src/rate-limit';
+import { networkKey, rateLimit, rateLimitAnonymous, resetRateLimits, type RateLimit } from '../src/rate-limit';
 
 const MINUTE: RateLimit = { limit: 2, windowSeconds: 60 };
 /** More keys than one table holds (50,000). */
@@ -33,5 +33,31 @@ describe('rate limits under a flood of keys', () => {
     expect(rateLimitAnonymous('dcr:one', HOUR).ok).toBe(true);
     flood(rateLimitAnonymous, 'oauth');
     expect(rateLimitAnonymous('dcr:one', HOUR).ok).toBe(false);
+  });
+});
+
+describe('networkKey', () => {
+  it('counts an IPv6 address by its /64, however it is written', () => {
+    const net = networkKey('2001:db8:a:b::1');
+    expect(net).toBe('2001:db8:a:b::/64');
+    for (const same of ['2001:0db8:000a:000b:ffff:ffff:ffff:ffff', '2001:DB8:A:B:1:2:3:4', '[2001:db8:a:b::99]', '2001:db8:a:b::7%eth0', ' 2001:db8:a:b:0:0:1.2.3.4 ']) {
+      expect(networkKey(same)).toBe(net);
+    }
+    expect(networkKey('2001:db8:a:c::1')).not.toBe(net);
+    expect(networkKey('::1')).toBe('0:0:0:0::/64');
+    expect(networkKey('2001:db8::')).toBe('2001:db8:0:0::/64');
+  });
+
+  it('keeps IPv4 whole, and reads an IPv4-mapped address as IPv4', () => {
+    expect(networkKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(networkKey('203.0.113.8')).not.toBe(networkKey('203.0.113.7'));
+    expect(networkKey('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(networkKey('::ffff:cb00:7107')).toBe('203.0.113.7');
+  });
+
+  it('keeps anything else as it came', () => {
+    expect(networkKey(null)).toBe('unknown');
+    expect(networkKey('  ')).toBe('unknown');
+    expect(networkKey('not an address')).toBe('not an address');
   });
 });

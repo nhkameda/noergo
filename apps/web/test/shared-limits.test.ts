@@ -1,6 +1,6 @@
 import { rateLimit, resetRateLimits } from '@noergo/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { sharedRequest } from '@/lib/shared';
+import { sharedRequest, visitorKey } from '@/lib/shared';
 
 // lib/api reads the session through Auth.js, which does not load outside Next.
 vi.mock('@/auth', () => ({ auth: async () => null }));
@@ -16,5 +16,11 @@ describe('limits of shared links', () => {
       await sharedRequest(visit({ 'x-real-ip': `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}` }), 'not-a-token', 'snapshot', 60);
     }
     expect(rateLimit('ops:someone', { limit: 240, windowSeconds: 60 }).ok).toBe(true);
+  });
+
+  it('one IPv6 /64 is one visitor', () => {
+    const one = visitorKey(visit({ 'x-real-ip': '2001:db8:1:2::a' }));
+    expect(visitorKey(visit({ 'x-real-ip': '2001:db8:1:2:ffff:ffff:ffff:ffff' }))).toBe(one);
+    expect(visitorKey(visit({ 'x-real-ip': '2001:db8:1:3::a' }))).not.toBe(one);
   });
 });

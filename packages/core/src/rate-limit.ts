@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 
 /**
  * Fixed-window rate limiter in process memory.
@@ -96,6 +97,42 @@ export function rateLimit(identifier: string, limit: RateLimit): RateLimitResult
 /** Counts a request by a key anyone can invent: a visitor's address (`networkKey`). */
 export function rateLimitAnonymous(identifier: string, limit: RateLimit): RateLimitResult {
   return anonymous.take(identifier, limit, Date.now());
+}
+
+/**
+ * The part of an address that one party controls, as the key of a limit: an IPv6 /64 (what
+ * one subscriber, or one server, is given, so it never runs out of fresh addresses), or the
+ * whole IPv4 address. An IPv4-mapped IPv6 address is its IPv4 address. Anything that is not
+ * an address is kept as it came; nothing at all is 'unknown'.
+ */
+export function networkKey(address: string | null | undefined): string {
+  let a = address?.trim() ?? '';
+  if (a.startsWith('[') && a.endsWith(']')) a = a.slice(1, -1);
+  const zone = a.indexOf('%');
+  if (zone > 0 && isIP(a.slice(0, zone)) === 6) a = a.slice(0, zone);
+  const version = isIP(a);
+  if (version === 4) return a;
+  if (version !== 6) return a || 'unknown';
+  const groups = hextets(a);
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+    return [groups[6]! >> 8, groups[6]! & 255, groups[7]! >> 8, groups[7]! & 255].join('.');
+  }
+  return `${groups.slice(0, 4).map((g) => g.toString(16)).join(':')}::/64`;
+}
+
+/** The eight 16-bit groups of a valid IPv6 address. */
+function hextets(address: string): number[] {
+  let text = address;
+  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (v4) {
+    const [b1, b2, b3, b4] = v4.slice(1).map(Number) as [number, number, number, number];
+    text = `${text.slice(0, v4.index)}${((b1 << 8) | b2).toString(16)}:${((b3 << 8) | b4).toString(16)}`;
+  }
+  const [head, tail] = text.split('::') as [string, string | undefined];
+  const front = head ? head.split(':') : [];
+  const back = tail ? tail.split(':') : [];
+  const zeros = tail === undefined ? [] : Array<string>(8 - front.length - back.length).fill('0');
+  return [...front, ...zeros, ...back].map((g) => parseInt(g, 16));
 }
 
 /** Tests only. */
