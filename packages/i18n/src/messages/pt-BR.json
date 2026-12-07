@@ -525,6 +525,7 @@
     "title": "Administração",
     "backToApp": "Voltar ao noergo",
     "nav": {
+      "overview": "Visão geral",
       "accounts": "Contas",
       "settings": "Configurações"
     },
@@ -615,6 +616,49 @@
       "saved": "Salvo.",
       "invalid": "Algum valor não é válido: confira a lista (um endereço ou @domínio por linha) e a cota (1 MB ou mais).",
       "failed": "Não deu certo. Recarregue a página e tente de novo."
+    },
+    "overview": {
+      "lead": "Toda porcentagem é sobre as contas criadas. Dá para chegar a um passo sem ter passado pelo anterior: um agente pode escrever para quem nunca mudou nada com as próprias mãos.",
+      "all": "Todas as contas",
+      "recent": "Criadas nos últimos 30 dias",
+      "steps": {
+        "accounts": "Contas criadas",
+        "changed": "Mudaram alguma coisa",
+        "cameBack": "Voltaram outro dia",
+        "connected": "Conectaram um agente",
+        "agentWrote": "Um agente escreveu por elas"
+      },
+      "columns": {
+        "accounts": "Contas",
+        "changed": "Mudaram",
+        "cameBack": "Voltaram",
+        "connected": "Conectaram",
+        "agentWrote": "Agente escreveu"
+      },
+      "weeks": {
+        "title": "Por semana de criação",
+        "hint": "As contas criadas em cada semana, de segunda a domingo em UTC, e os passos a que chegaram desde então.",
+        "week": "Semana de"
+      },
+      "refs": {
+        "title": "De onde vieram",
+        "hint": "Os links do site levam um rótulo (?ref=…), gravado na primeira visita depois de criar a conta. Contas de antes disso não têm rótulo.",
+        "ref": "Rótulo",
+        "none": "sem rótulo"
+      },
+      "agents": {
+        "title": "Agentes",
+        "hint": "Cada agente aparece com o nome com que se registrou. Conexões revogadas depois continuam contando.",
+        "agent": "Agente",
+        "connections": "Conexões",
+        "accounts": "Contas",
+        "wrote": "Conexões que escreveram",
+        "accountsWrote": "Contas em que escreveu",
+        "tokens": "Tokens pessoais",
+        "unnamed": "cliente sem nome",
+        "none": "Nenhum agente foi conectado ainda."
+      },
+      "note": "De cada conta, o noergo guarda a primeira vez que ela chegou a cada passo e o último dia em que abriu o app, em dias UTC. Nada mais sobre o que as pessoas fazem é registrado, e contas bloqueadas ou apagadas ficam fora de todos os números. \"Voltaram outro dia\" conta só quem abriu o app, então quem usa o noergo apenas por um agente aparece a menos."
     }
   }
 }
