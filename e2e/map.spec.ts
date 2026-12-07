@@ -346,6 +346,35 @@ test('an idea made by hand and joined to its parent by a line hangs from it, whi
   await expect(card(page, 'Coast').getByRole('button', { name: /3/ })).toBeVisible();
 });
 
+test('Tab while typing a new idea keeps it and starts the next: a chain typed without the mouse', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page, freshUser('chain'));
+  await openInboxMap(page);
+  await node(page, 'Welcome to noergo').click();
+  await page.keyboard.press('Tab');
+  const typing = page.locator('.w-map__node[data-key="ghost"]').getByRole('textbox');
+  for (const name of ['Orchard', 'Quince']) {
+    await page.keyboard.type(name);
+    await page.keyboard.press('Tab');
+    // A new idea to type, empty and with the keys, hanging from the one just made.
+    await expect(typing).toHaveText('');
+    await expect(typing).toBeFocused();
+    await expect(node(page, name)).toBeVisible();
+  }
+  await page.keyboard.type('Marmalade');
+  await page.keyboard.press('Enter');
+  await expect(node(page, 'Marmalade')).toBeVisible();
+  await expect(page.locator('.w-map__node[data-key="ghost"]')).toHaveCount(0);
+  await settled(page);
+
+  // Each hangs from the one before it.
+  await page.getByRole('button', { name: 'Back to the board' }).click();
+  const depth = (name: string) => page.locator('.w-card-slot', { has: card(page, name) });
+  await expect(depth('Orchard')).toHaveAttribute('data-depth', '1');
+  await expect(depth('Quince')).toHaveAttribute('data-depth', '2');
+  await expect(depth('Marmalade')).toHaveAttribute('data-depth', '3');
+});
+
 test('a note link written by hand that does not decode shows as text: in the note, the glance and the panel', async ({ page }) => {
   await signIn(page, freshUser('uri'));
   await card(page, 'Quick capture').click();
