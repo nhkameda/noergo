@@ -740,6 +740,35 @@ describe.skipIf(!testDb)('database', () => {
     expect(boards[0]!.icon).toBe('home');
   });
 
+  it('refuses only the op that places next to a bad key already stored, and applies the rest of the batch', async () => {
+    const a = await newAccount();
+    const { app, jobs } = pools();
+    const board = (await snapshot(a.workspaceId, app)).boards[0]!.id;
+    const [lane, top, one, two, bottom] = [newId(), newId(), newId(), newId(), newId()];
+    await run(
+      a.ctx,
+      { type: 'lane.create', id: lane, boardId: board, title: 'poisoned' },
+      { type: 'note.create', id: top, laneId: lane, title: 'top', place: { position: 'Zz' } },
+      { type: 'note.create', id: one, laneId: lane, title: 'one', place: { position: 'a0' } },
+      { type: 'note.create', id: two, laneId: lane, title: 'two', place: { position: 'a1' } },
+      { type: 'note.create', id: bottom, laneId: lane, title: 'bottom', place: { position: 'a2' } },
+    );
+    // Keys the op schema refuses now, as an older version let them in: the column's two ends.
+    await jobs.updateTable('notes').set({ position: '0' }).where('id', '=', top).execute();
+    await jobs.updateTable('notes').set({ position: 'z' }).where('id', '=', bottom).execute();
+    const out = await run(
+      a.ctx,
+      { type: 'note.create', id: newId(), laneId: lane, title: 'under', place: { at: 'bottom' } },
+      { type: 'note.create', id: newId(), laneId: lane, title: 'between', place: { after: one } },
+      { type: 'note.create', id: newId(), laneId: lane, title: 'over', place: { at: 'top' } },
+      { type: 'note.move', id: one, laneId: lane, place: { after: two } },
+      { type: 'note.update', id: two, title: 'renamed' },
+    );
+    expect(out.map((o) => (o.status === 'applied' ? 'applied' : o.error.code))).toEqual(['invalid', 'applied', 'invalid', 'invalid', 'applied']);
+    const titles = (await snapshot(a.workspaceId, app)).notes.filter((n) => n.laneId === lane).map((n) => n.title);
+    expect(titles).toEqual(['top', 'one', 'between', 'renamed', 'bottom']);
+  });
+
   it('keeps fractional positions in bytewise order in the database', async () => {
     const { app } = pools();
     const rows = await sql<{ p: string }>`SELECT p FROM unnest(ARRAY['a0', 'Zz', 'a0V', 'b00', 'A0']) AS p ORDER BY p`.execute(app);
