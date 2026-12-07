@@ -88,6 +88,8 @@ you can derive; these you cannot. Break one only with a reason written in the co
   answer. A queued op may be replaced in place (`store.revise`) only until it first goes
   out; after that, answered or not, never: its opId may hold a receipt, and the replay would
   answer for the old text. Each answer's own effect, not the store, says what the body held.
+  An edit restored from the device has no editor waiting: if it conflicts or its note is
+  gone, the store keeps its text in a new note (`keepCopies`), never drops it in silence.
 - Each tab stores its unsent ops under its own key, `queue:<user>:<tab>`, and holds a Web
   Lock of that name from before its first write until it stops. boot() takes over only the
   queues whose lock is free (a closed tab's) and `queue:<user>` (older versions): a key

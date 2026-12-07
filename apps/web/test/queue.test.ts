@@ -1,8 +1,9 @@
 import { mergeQueues, type Pending } from '@/components/workspace/model';
 import { WorkspaceStore } from '@/components/workspace/store';
+import { BodySync } from '@/components/workspace/text-sync';
 import type { Op } from '@noergo/core/ops/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FakeServer, LANE, NOTE, fakeBrowser, idb, net, queueKeys, queuedOn, until, type FakeLocks } from './fake-browser';
+import { FakeServer, LANE, NOTE, OTHER, fakeBrowser, field, idb, net, queueKeys, queuedOn, until, type FakeLocks } from './fake-browser';
 
 vi.mock('idb-keyval', async () => (await import('./fake-browser')).idbKeyval);
 
@@ -190,5 +191,82 @@ describe('the age of a queued op', () => {
       ['offlineCopy', { title: 'First', copy: 'First (offline copy)' }],
       ['offlineTooOld', { count: 2 }],
     ]);
+  });
+});
+
+describe('a body edit restored from the device that cannot apply', () => {
+  /** Typed offline in the note's editor, then the tab is closed: the edit waits on the device. */
+  async function typedOfflineThenClosed(server: FakeServer, noteId: string, edit: (body: string) => string) {
+    const first = await tab();
+    await until(() => idb.has('snap:u1'), 'the cached snapshot');
+    net.setOnline(false);
+    const note = first.note(noteId)!;
+    const text = field(note.body!);
+    const sync = new BodySync(first, noteId, text, { body: note.body!, version: note.version });
+    text.value = edit(text.value);
+    sync.save();
+    await until(() => queuedOn()[0]?.local?.body === text.value, 'the edit on the device');
+    first.stop();
+    return text.value;
+  }
+
+  const keys = (store: WorkspaceStore) => store.getState().notices.map((n) => n.key);
+
+  it('a conflict keeps the person’s text in a new note right after the original, and says so', async () => {
+    const server = new FakeServer({ [NOTE]: 'alpha beta gamma delta epsilon\n\nsecond paragraph', [OTHER]: 'Next' });
+    fakeBrowser(server);
+    const typed = await typedOfflineThenClosed(server, NOTE, (b) => b.replace('beta gamma', 'BETA GAMMA'));
+    // Meanwhile an agent rewrites the same paragraph.
+    server.write(NOTE, 'rewritten by the agent\n\nsecond paragraph');
+
+    net.setOnline(true);
+    const again = await tab();
+    await until(() => again.getState().unsynced === 0 && server.notes.size === 3, 'the copy on the server');
+    expect(server.body(NOTE)).toBe('rewritten by the agent\n\nsecond paragraph');
+    const copy = [...server.notes.values()].find((n) => n.id !== NOTE && n.id !== OTHER)!;
+    expect(copy.title).toBe('First (offline copy)');
+    expect(copy.body).toBe(typed);
+    expect(copy.position > server.notes.get(NOTE)!.position && copy.position < server.notes.get(OTHER)!.position).toBe(true);
+    expect(again.getState().notices.map((n) => [n.key, n.values])).toEqual([['offlineCopy', { title: 'First', copy: 'First (offline copy)' }]]);
+    expect(queuedOn()).toEqual([]);
+  });
+
+  it('a note gone to the trash keeps the text where capture writes, under the title this device knew', async () => {
+    const server = new FakeServer({ [NOTE]: 'First body', [OTHER]: 'Second body' });
+    fakeBrowser(server);
+    const typed = await typedOfflineThenClosed(server, OTHER, (b) => `${b} and more`);
+    server.notes.delete(OTHER); // in the trash: the server answers not_found
+
+    net.setOnline(true);
+    const again = await tab();
+    await until(() => again.getState().unsynced === 0 && server.notes.size === 2 && !server.notes.has(OTHER), 'the copy on the server');
+    const copy = [...server.notes.values()].find((n) => n.id !== NOTE)!;
+    expect(copy.title).toBe('Second (offline copy)');
+    expect(copy.body).toBe(typed);
+    // At the top of the inbox column, as capture does.
+    expect(copy.laneId).toBe(LANE);
+    expect(copy.position < server.notes.get(NOTE)!.position).toBe(true);
+    expect(keys(again)).toEqual(['offlineCopy']);
+  });
+
+  it('an editor that is open still gets its conflict and merges it itself: no copy', async () => {
+    const server = new FakeServer({ [NOTE]: 'alpha beta gamma delta epsilon\n\nsecond paragraph' });
+    fakeBrowser(server);
+    const store = await tab();
+    const note = store.note(NOTE)!;
+    const text = field(note.body!);
+    const sync = new BodySync(store, NOTE, text, { body: note.body!, version: note.version });
+    net.setOnline(false);
+    text.value = 'alpha BETA GAMMA delta epsilon\n\nsecond paragraph';
+    sync.save();
+    text.value += ' and more';
+    sync.save();
+    server.write(NOTE, 'rewritten by the agent\n\nsecond paragraph');
+    net.setOnline(true);
+    await until(() => keys(store).includes('conflict'), 'the editor’s own conflict notice');
+    await until(() => server.body(NOTE) === text.value && store.getState().unsynced === 0, 'the merge to be saved');
+    expect(server.body(NOTE)).toBe('rewritten by the agent\n\nsecond paragraph and more');
+    expect(server.notes.size).toBe(1);
+    expect(keys(store)).not.toContain('offlineCopy');
   });
 });

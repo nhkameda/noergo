@@ -132,6 +132,8 @@ export class WorkspaceStore {
   private unlock: (() => void) | null = null;
   /** Ops taken from the device and not yet checked for age (checkRestored): none goes out before. */
   private restored = new Set<string>();
+  /** The titles of the notes restored body edits change, as this device knew them: a note may be gone by the answer. */
+  private titles = new Map<string, string>();
 
   constructor(
     private readonly userId: string,
@@ -610,17 +612,29 @@ export class WorkspaceStore {
 
   private settle(results: Outcome[]) {
     const done = new Set<string>();
-    const quiet = new Set(this.pending.filter((p) => p.quiet).map((p) => p.opId));
+    const queued = new Map(this.pending.map((p) => [p.opId, p]));
+    const orphans: Orphan[] = [];
+    const otherwise = new Map<string, string>();
     for (const r of results) {
       done.add(r.opId);
+      const p = queued.get(r.opId);
+      // A quiet edit with no one waiting came back from the device: no editor is there to merge it.
+      const alone = !!p?.quiet && !this.waiters.has(r.opId);
+      const lost = r.status === 'conflict' || (r.status === 'rejected' && r.error.code === 'not_found');
       if (r.status === 'applied' && this.confirmed) this.confirmed = applyEffects(this.confirmed, r.effects);
-      else if (r.status === 'conflict' && !quiet.has(r.opId)) this.notify({ tone: 'error', key: 'conflict' });
+      else if (alone && lost && p && isBodyEdit(p) && p.local.body.trim()) {
+        const current = r.status === 'conflict' ? (r.error.details?.current as NoteDto | undefined) : undefined;
+        orphans.push({ noteId: p.op.id, body: p.local.body, title: current?.title ?? this.titles.get(p.op.id) });
+        otherwise.set(p.op.id, r.status === 'conflict' ? 'conflict' : 'gone');
+      } else if (r.status === 'conflict' && (!p?.quiet || alone)) this.notify({ tone: 'error', key: 'conflict' });
       else if (r.status === 'rejected') this.notify({ tone: 'error', key: r.error.code === 'not_found' ? 'gone' : r.error.code === 'limit_reached' ? 'limit' : 'refused' });
       this.waiters.get(r.opId)?.(r);
       this.waiters.delete(r.opId);
       this.sent.delete(r.opId);
     }
     this.pending = this.pending.filter((p) => !done.has(p.opId));
+    // After the edits leave the queue: each copy is stored in the same write that drops its edit.
+    for (const noteId of this.keepCopies(orphans)) this.notify({ tone: 'error', key: otherwise.get(noteId)! });
     this.recompute();
     this.saveQueue();
     this.saveCacheSoon();
@@ -638,10 +652,15 @@ export class WorkspaceStore {
   private checkRestored() {
     if (!this.confirmed || !this.restored.size) return;
     const now = Date.now();
-    const old = this.pending.filter((p) => this.restored.has(p.opId) && now - (p.at ?? now) > SEND_WITHIN_MS);
-    this.restored.clear();
-    if (!old.length) return;
     const shown = withPending(this.confirmed, this.pending);
+    const restored = this.pending.filter((p) => this.restored.has(p.opId));
+    this.restored.clear();
+    for (const p of restored.filter(isBodyEdit)) {
+      const title = shown.notes.get(p.op.id)?.title;
+      if (title !== undefined) this.titles.set(p.op.id, title);
+    }
+    const old = restored.filter((p) => now - (p.at ?? now) > SEND_WITHIN_MS);
+    if (!old.length) return;
     const gone = new Set(old.map((p) => p.opId));
     this.pending = this.pending.filter((p) => !gone.has(p.opId));
     for (const opId of gone) this.sent.delete(opId);
