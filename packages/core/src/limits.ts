@@ -18,6 +18,8 @@ export const LIMITS = {
   notesPerCreateBatch: 50,
   /** Notes whose body is longer than this travel as an excerpt in snapshots. */
   snapshotBodyInline: 4_000,
+  /** A page of the change log ends once its effects reach this many bytes as JSON text (its first change always comes). */
+  changesPageBytes: 4 * 1024 * 1024,
   excerpt: 280,
   searchResults: 50,
   /** Ideas an agent reads of one thought at once (get_thought). */
