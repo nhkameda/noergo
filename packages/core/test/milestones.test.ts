@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { createApiToken, principalFromToken, recordConnection } from '../src/agents';
+import { createApiToken, principalFromGrant, principalFromToken, recordConnection, revokeApiToken, revokeConnection } from '../src/agents';
 import { createDb, sql, type Db } from '../src/db';
 import { newId } from '../src/ids';
-import { funnelOverview, isSignupRef, noteAgentWrite, noteFirstChange, recordSignupRef, touchSeen } from '../src/milestones';
+import { firstSteps, funnelOverview, isSignupRef, noteAgentWrite, noteFirstChange, recordSignupRef, touchSeen } from '../src/milestones';
 import { closePools, newAccount, pools, testDb } from './fixtures';
 import { createTestDatabase, dropTestDatabase, type TestDatabase } from './harness';
 
@@ -113,6 +113,55 @@ describe.skipIf(!testDb)('milestones', () => {
     expect(await written()).toEqual({ connection: past, token: past });
   });
 
+  it('tells one account whether an agent is at hand and whether one wrote', async () => {
+    const { app, jobs } = pools();
+    const connect = (userId: string) => recordConnection({ userId, clientId: 'dcr_f', grantId: `grant-${newId()}`, clientName: 'Claude', redirectHost: 'claude.ai', scopes: ['notes:read', 'notes:write'], readOnly: false }, app);
+    const nothing = { connected: false, agentWrote: false };
+
+    // No agent at all.
+    const none = await newAccount();
+    expect(await firstSteps(none.userId, app)).toEqual(nothing);
+
+    // Consent given, but the client never came back to use it: not connected.
+    const consent = await newAccount();
+    const grantId = `grant-${newId()}`;
+    const { connectionId } = await recordConnection({ userId: consent.userId, clientId: 'dcr_f', grantId, clientName: 'Claude', redirectHost: 'claude.ai', scopes: ['notes:read', 'notes:write'], readOnly: false }, app);
+    expect(await firstSteps(consent.userId, app)).toEqual(nothing);
+    // Its first call to /mcp dates last_used_at: now it is.
+    await principalFromGrant(grantId, consent.userId, app);
+    expect(await firstSteps(consent.userId, app)).toEqual({ connected: true, agentWrote: false });
+    // Its first write.
+    await noteAgentWrite({ kind: 'agent', id: connectionId }, app);
+    expect(await firstSteps(consent.userId, app)).toEqual({ connected: true, agentWrote: true });
+    // Revoked: no agent at hand any more, but it did write.
+    await revokeConnection(consent.userId, connectionId, app);
+    expect(await firstSteps(consent.userId, app)).toEqual({ connected: false, agentWrote: true });
+
+    // A personal token counts from the moment it exists; revoked or expired, it does not.
+    const withToken = await newAccount();
+    const { info } = await createApiToken(withToken.userId, { name: 'cli', readOnly: false }, app);
+    expect(await firstSteps(withToken.userId, app)).toEqual({ connected: true, agentWrote: false });
+    await jobs.updateTable('api_tokens').set({ expires_at: new Date(Date.now() - 1000) }).where('id', '=', info.id).execute();
+    expect(await firstSteps(withToken.userId, app)).toEqual(nothing);
+    await jobs.updateTable('api_tokens').set({ expires_at: null, first_write_at: new Date() }).where('id', '=', info.id).execute();
+    expect(await firstSteps(withToken.userId, app)).toEqual({ connected: true, agentWrote: true });
+    await revokeApiToken(withToken.userId, info.id, app);
+    expect(await firstSteps(withToken.userId, app)).toEqual({ connected: false, agentWrote: true });
+
+    // A used connection that was revoked, next to a consent-only one: nothing at hand.
+    const both = await newAccount();
+    const used = await connect(both.userId);
+    await jobs.updateTable('agent_connections').set({ last_used_at: new Date() }).where('id', '=', used.connectionId).execute();
+    await revokeConnection(both.userId, used.connectionId, app);
+    await connect(both.userId);
+    expect(await firstSteps(both.userId, app)).toEqual(nothing);
+
+    // Only that account's: someone else's agent says nothing about it.
+    expect(await firstSteps(none.userId, app)).toEqual(nothing);
+    // An id that is not an id never reaches the database.
+    expect(await firstSteps('not-an-id', app)).toEqual(nothing);
+  });
+
   it('never throws: a database that cannot be reached is one JSON line in the log', async () => {
     const down = createDb('postgres://noergo_app@127.0.0.1:1/nothing', 1);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -122,8 +171,9 @@ describe.skipIf(!testDb)('milestones', () => {
       await expect(touchSeen(id, down)).resolves.toBeUndefined();
       await expect(recordSignupRef(id, 'hero', down)).resolves.toBeUndefined();
       await expect(noteAgentWrite({ kind: 'token', id }, down)).resolves.toBeUndefined();
+      await expect(firstSteps(id, down)).resolves.toEqual({ connected: false, agentWrote: false });
       const lines = log.mock.calls.map((c) => JSON.parse(String(c[0])) as { milestone: string; error: string });
-      expect(lines.map((l) => l.milestone)).toEqual(['first_change', 'seen', 'signup_ref', 'agent_write']);
+      expect(lines.map((l) => l.milestone)).toEqual(['first_change', 'seen', 'signup_ref', 'agent_write', 'first_steps']);
       expect(lines.every((l) => !l.error.includes(id))).toBe(true);
     } finally {
       log.mockRestore();
