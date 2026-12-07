@@ -233,6 +233,23 @@ export class Actions {
     this.updateNote(note.id, { done: note.doneAt === null });
   }
 
+  /**
+   * Puts back the title and tags of an earlier version, in one step to undo. Its body goes
+   * through the body editor (NoteDrawer.tsx), as a person's edit.
+   */
+  restoreFields(id: string, title: string, tags: readonly string[]) {
+    const cur = this.data?.notes.get(id);
+    if (!cur) return;
+    const tagsAdd = tags.filter((tag) => !cur.tags.includes(tag));
+    const tagsRemove = cur.tags.filter((tag) => !tags.includes(tag));
+    const retitle = title !== cur.title;
+    if (!retitle && !tagsAdd.length && !tagsRemove.length) return;
+    this.store.dispatch(
+      { type: 'note.update', id, ...(retitle ? { title } : {}), ...(tagsAdd.length ? { tagsAdd } : {}), ...(tagsRemove.length ? { tagsRemove } : {}) },
+      { undo: [{ type: 'note.update', id, ...(retitle ? { title: cur.title } : {}), ...(tagsRemove.length ? { tagsAdd: tagsRemove } : {}), ...(tagsAdd.length ? { tagsRemove: tagsAdd } : {}) }] },
+    );
+  }
+
   addTag(id: string, tag: string) {
     this.store.dispatch({ type: 'note.update', id, tagsAdd: [tag] }, { undo: [{ type: 'note.update', id, tagsRemove: [tag.trim().replace(/^#/, '').toLowerCase()] }] });
   }

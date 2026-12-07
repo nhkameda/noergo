@@ -471,6 +471,27 @@
       "alt": "Picture"
     }
   },
+  "versions": {
+    "open": "Earlier versions",
+    "title": "Earlier versions",
+    "hint": "What this idea said before each change. Choose one to read it.",
+    "loading": "Loading earlier versions…",
+    "loadingOne": "Loading this version…",
+    "empty": "No earlier versions yet.",
+    "failed": "The earlier versions could not be loaded.",
+    "retry": "Try again",
+    "writtenBy": "Text by <who>{name}</who>",
+    "replacedBy": "replaced by <who>{name}</who>",
+    "someone": "someone",
+    "untitled": "Untitled",
+    "noText": "No text",
+    "more": "Showing the {count} most recent.",
+    "restore": "Restore this version",
+    "restoreHint": "Its text goes back into the editor as an edit of yours, and ⌘Z undoes it.",
+    "isCurrent": "This is what the idea holds now.",
+    "backToList": "Back to the list",
+    "backToIdea": "Back to the idea"
+  },
   "footer": {
     "openSource": "noergo is open source (AGPL-3.0).",
     "terms": "Terms",
