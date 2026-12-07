@@ -8,6 +8,7 @@ import type { ChangeEffect } from '../src/ops/apply';
 import { executeOps, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { readFile, storeImage } from '../src/files';
+import { excerptOf } from '../src/dto';
 import { LIMITS } from '../src/limits';
 import { activity, changesSince, getNote, search, snapshot } from '../src/read';
 import { closePools, newAccount, pools, recordingDb, testDb } from './fixtures';
@@ -372,6 +373,71 @@ describe.skipIf(!testDb)('database', () => {
       await run(agent, { type: 'note.update', id: note.id, appendText: 'by agent' });
       const revs = await withWorkspace(a.workspaceId, (tx) => tx.selectFrom('note_revisions').select(['version', 'body']).where('note_id', '=', note.id).execute(), { db: pools().app });
       expect(revs).toEqual([{ version: note.version, body: note.body }]);
+    });
+  });
+
+  describe('snapshot', () => {
+    it('reads a long note as its excerpt and length, never its body nor fts', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const lane = (await snapshot(a.workspaceId, app)).lanes[0]!.id;
+      const long = newId();
+      const spaced = newId();
+      const short = newId();
+      const longBody = 'word '.repeat(2000);
+      // Its start flattens to one letter, but the body goes on: the excerpt must say so.
+      const spacedBody = `a${' \n'.repeat(400)}${'b'.repeat(5000)}`;
+      await run(
+        a.ctx,
+        { type: 'note.create', id: long, laneId: lane, title: 'Long', body: longBody },
+        { type: 'note.create', id: spaced, laneId: lane, title: 'Spaced', body: spacedBody },
+        { type: 'note.create', id: short, laneId: lane, title: 'Short', body: 'just this' },
+      );
+      const rec = recordingDb();
+      try {
+        const notes = new Map((await snapshot(a.workspaceId, rec.db)).notes.map((n) => [n.id, n]));
+        // What PostgreSQL sent: no fts, and no long body.
+        for (const row of rec.received.flatMap((r) => r.rows)) expect(row).not.toHaveProperty('fts');
+        const read = JSON.stringify(rec.received.map((r) => r.rows));
+        expect(read).not.toContain('word '.repeat(150));
+        expect(read).not.toContain('b'.repeat(1000));
+
+        expect(notes.get(long)).not.toHaveProperty('body');
+        expect(notes.get(long)).toMatchObject({ excerpt: excerptOf(longBody), bodyLength: longBody.length });
+        expect(notes.get(spaced)).not.toHaveProperty('body');
+        expect(notes.get(spaced)).toMatchObject({ excerpt: 'a…', bodyLength: spacedBody.length });
+        expect(notes.get(short)).toMatchObject({ body: 'just this', excerpt: 'just this', bodyLength: 9 });
+      } finally {
+        await rec.db.destroy();
+      }
+    });
+
+    it('stops carrying bodies past its budget, most recently updated first', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const lane = (await snapshot(a.workspaceId, app)).lanes[0]!.id;
+      const ids = Array.from({ length: 5 }, () => newId());
+      const bodyOf = (i: number) => `${i} ${'x'.repeat(998)}`;
+      await run(a.ctx, ...ids.map((id, i) => ({ type: 'note.create' as const, id, laneId: lane, title: `n${i}`, body: bodyOf(i) })));
+      const tiny = newId();
+      await run(a.ctx, { type: 'note.create', id: tiny, laneId: lane, title: 'Tiny', body: 'short' });
+      // The last of `ids` is the most recently updated, after every other note.
+      await withWorkspace(
+        a.workspaceId,
+        async (tx) => {
+          for (const [i, id] of [tiny, ...ids].entries()) await tx.updateTable('notes').set({ updated_at: new Date(Date.now() + 60_000 * (i + 1)) }).where('workspace_id', '=', a.workspaceId).where('id', '=', id).execute();
+        },
+        { db: app },
+      );
+      // Room for two bodies of 1,000 bytes.
+      const notes = new Map((await snapshot(a.workspaceId, app, 2500)).notes.map((n) => [n.id, n]));
+      expect(ids.map((id) => notes.get(id)!.body !== undefined)).toEqual([false, false, false, true, true]);
+      for (const [i, id] of ids.entries()) expect(notes.get(id)).toMatchObject({ excerpt: excerptOf(bodyOf(i)), bodyLength: 1000 });
+      // A body no longer than the excerpt's source travels anyway: sending its start would cost as much.
+      expect(notes.get(tiny)).toMatchObject({ body: 'short' });
+      // Under the real budget, every one of them travels whole, as before.
+      const all = new Map((await snapshot(a.workspaceId, app)).notes.map((n) => [n.id, n]));
+      expect(ids.map((id) => all.get(id)!.body)).toEqual(ids.map((_, i) => bodyOf(i)));
     });
   });
 

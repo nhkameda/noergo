@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { withWorkspace } from '../src/db';
+import { excerptOf } from '../src/dto';
 import { newId } from '../src/ids';
+import { LIMITS } from '../src/limits';
 import { executeOps, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { getNote } from '../src/read';
@@ -19,7 +21,7 @@ import {
   sharedSnapshot,
   type SharedLink,
 } from '../src/shares';
-import { closePools, newAccount, pools, testDb } from './fixtures';
+import { closePools, newAccount, pools, recordingDb, testDb } from './fixtures';
 
 const SECRET = 'a-test-secret-that-is-long-enough-for-hkdf';
 
@@ -160,6 +162,30 @@ describe.skipIf(!testDb)('shares', () => {
     expect(snap.notes.map((n) => n.title).sort()).toEqual(['a1', 'a2']);
     expect(JSON.stringify(snap)).not.toContain(ids.shared);
     expect(JSON.stringify(snap)).not.toContain(ids.b1);
+  });
+
+  it('sends long bodies as excerpts and stops carrying bodies past its budget, as the owner’s snapshot does', async () => {
+    const { owner, ids } = await world();
+    const app = pools().app;
+    const long = 'word '.repeat(2000);
+    await run(owner.ctx, { type: 'note.update', id: ids.a1, appendText: long }, { type: 'note.update', id: ids.a2, appendText: 'y'.repeat(1000) });
+    const full = (await getNote(owner.workspaceId, ids.a1, app)).note.body!;
+    expect(full.length).toBeGreaterThan(LIMITS.snapshotBodyInline);
+    const l = await link(owner, 'lane', ids.a, 'view');
+    const rec = recordingDb();
+    try {
+      const notes = new Map((await sharedSnapshot(l, rec.db))!.notes.map((n) => [n.id, n]));
+      expect(notes.get(ids.a1)).not.toHaveProperty('body');
+      expect(notes.get(ids.a1)).toMatchObject({ excerpt: excerptOf(full), bodyLength: full.length });
+      expect(notes.get(ids.a2)).toMatchObject({ body: 'y'.repeat(1000) });
+      for (const row of rec.received.flatMap((r) => r.rows)) expect(row).not.toHaveProperty('fts');
+      expect(JSON.stringify(rec.received.map((r) => r.rows))).not.toContain('word '.repeat(150));
+    } finally {
+      await rec.db.destroy();
+    }
+    const tight = (await sharedSnapshot(l, app, 1))!.notes.find((n) => n.id === ids.a2)!;
+    expect(tight).not.toHaveProperty('body');
+    expect(tight).toMatchObject({ excerpt: excerptOf('y'.repeat(1000)), bodyLength: 1000 });
   });
 
   it('streams every seq, empty when the change is outside, and tells nothing of what left', async () => {

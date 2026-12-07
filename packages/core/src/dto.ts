@@ -49,7 +49,7 @@ export interface NoteDto {
   position: string;
   kind: Note['kind'];
   title: string;
-  /** Absent when the note is long and travelled as an excerpt; fetch it on open. */
+  /** Absent when the note travelled as an excerpt (long, or past a snapshot's budget); fetch it on open. */
   body?: string;
   excerpt: string;
   bodyLength: number;
@@ -101,9 +101,13 @@ export interface LayoutDto {
 const iso = (d: Date | string | null): string | null => (d === null ? null : new Date(d).toISOString());
 const isoReq = (d: Date | string): string => new Date(d).toISOString();
 
-export function excerptOf(body: string): string {
+/**
+ * A body flattened and cut to LIMITS.excerpt. With `more`, the text is only the start of a
+ * longer body, so the excerpt ends with an ellipsis even when what came flattens short.
+ */
+export function excerptOf(body: string, more = false): string {
   const flat = body.replace(/\s+/g, ' ').trim();
-  return flat.length > LIMITS.excerpt ? `${flat.slice(0, LIMITS.excerpt - 1)}…` : flat;
+  return more || flat.length > LIMITS.excerpt ? `${flat.slice(0, LIMITS.excerpt - 1)}…` : flat;
 }
 
 export const boardDto = (b: Board): BoardDto => ({
@@ -133,17 +137,39 @@ export const laneDto = (l: Lane): LaneDto => ({
   deletedAt: iso(l.deleted_at),
 });
 
-export function noteDto(n: Note, opts: { fullBody?: boolean } = {}): NoteDto {
+type NoteColumns = Omit<Note, 'body' | 'fts' | 'workspace_id'>;
+
+export function noteDto(n: Omit<Note, 'fts' | 'workspace_id'>, opts: { fullBody?: boolean } = {}): NoteDto {
   const inline = opts.fullBody || n.body.length <= LIMITS.snapshotBodyInline;
+  return noteShape(n, { ...(inline ? { body: n.body } : {}), excerpt: excerptOf(n.body), bodyLength: n.body.length });
+}
+
+/**
+ * A note as a snapshot reads it (read.ts, snapshotNotes): never fts, and the body only when
+ * it travels whole. Otherwise `head` is the start of the body and `body_length` its length.
+ */
+export type NoteHead = NoteColumns & { body: string | null; head: string | null; body_length: number };
+
+export function noteHeadDto(n: NoteHead): NoteDto {
+  const { body, head, body_length, ...columns } = n;
+  if (body !== null) return noteDto({ ...columns, body });
+  const start = head ?? '';
+  // char_length counts code points (as iterating a string does), JS length UTF-16 units: for
+  // a body with emoji this bodyLength reads shorter than noteDto's. The client compares
+  // lengths only for a note whose body it holds, and fetching the body replaces the note.
+  return noteShape(columns, { excerpt: excerptOf(start, body_length > [...start].length), bodyLength: body_length });
+}
+
+function noteShape(n: NoteColumns, text: { body?: string; excerpt: string; bodyLength: number }): NoteDto {
   return {
     id: n.id,
     laneId: n.lane_id,
     position: n.position,
     kind: n.kind,
     title: n.title,
-    ...(inline ? { body: n.body } : {}),
-    excerpt: excerptOf(n.body),
-    bodyLength: n.body.length,
+    ...(text.body !== undefined ? { body: text.body } : {}),
+    excerpt: text.excerpt,
+    bodyLength: text.bodyLength,
     url: n.url,
     attachmentId: n.attachment_id,
     image: n.attachment_id && n.image ? { w: n.image.w, h: n.image.h } : null,
