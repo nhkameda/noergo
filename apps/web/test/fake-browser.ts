@@ -114,6 +114,11 @@ export class FakeServer {
     if (this.mode === 'down') throw new TypeError('Failed to fetch');
     if (url === '/api/auth/session') return Response.json(this.session === 'signed-in' ? { user: { id: 'someone' } } : null);
     if (url.endsWith('/snapshot')) return Response.json(this.snapshot());
+    if (url.includes('/notes/')) {
+      if (typeof this.mode === 'number') return new Response(null, { status: this.mode });
+      const note = this.notes.get(decodeURIComponent(url.slice(url.lastIndexOf('/') + 1)));
+      return note ? Response.json({ note, lane: { id: LANE, title: 'Lane' }, board: { id: BOARD, title: 'Board' }, outgoing: [], incoming: [] }) : new Response(null, { status: 404 });
+    }
     if (url.endsWith('/ops')) {
       if (typeof this.mode === 'number') return Response.json({ error: { code: 'x', message: 'x' } }, { status: this.mode });
       const text = String(init?.body);
@@ -174,6 +179,35 @@ export class FakeEventSource extends EventTarget {
   }
 }
 
+/**
+ * BroadcastChannel among the tabs of one browser: a message reaches every other channel of
+ * its name open when it was posted, a moment later, unless that one closed meanwhile.
+ */
+export class FakeBroadcastChannel extends EventTarget {
+  static readonly open = new Set<FakeBroadcastChannel>();
+  /** Every message posted, by any channel. */
+  static readonly posted: unknown[] = [];
+  private closed = false;
+  constructor(readonly name: string) {
+    super();
+    FakeBroadcastChannel.open.add(this);
+  }
+  postMessage(data: unknown) {
+    if (this.closed) throw new DOMException('closed', 'InvalidStateError');
+    FakeBroadcastChannel.posted.push(structuredClone(data));
+    for (const to of FakeBroadcastChannel.open) {
+      if (to === this || to.name !== this.name) continue;
+      setTimeout(() => {
+        if (!to.closed) to.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) }));
+      });
+    }
+  }
+  close() {
+    this.closed = true;
+    FakeBroadcastChannel.open.delete(this);
+  }
+}
+
 /** The page's network: online or not, as navigator.onLine and the events say. */
 export const net = {
   setOnline(on: boolean) {
@@ -217,14 +251,17 @@ export class FakeLocks {
   }
 }
 
-/** A browser around `server`, empty IndexedDB; with Web Locks unless `locks` is false. */
-export function fakeBrowser(server: FakeServer, { locks = true }: { locks?: boolean } = {}) {
+/** A browser around `server`, empty IndexedDB; with Web Locks and BroadcastChannel unless told otherwise. */
+export function fakeBrowser(server: FakeServer, { locks = true, broadcast = true }: { locks?: boolean; broadcast?: boolean } = {}) {
   idb.clear();
   idbOpened.count = 0;
   FakeEventSource.last = null;
+  FakeBroadcastChannel.open.clear();
+  FakeBroadcastChannel.posted.length = 0;
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('navigator', { onLine: true, ...(locks ? { locks: new FakeLocks() } : {}) });
   vi.stubGlobal('EventSource', FakeEventSource);
+  vi.stubGlobal('BroadcastChannel', broadcast ? FakeBroadcastChannel : undefined);
   vi.stubGlobal('indexedDB', {});
   vi.stubGlobal('fetch', server.fetch);
 }

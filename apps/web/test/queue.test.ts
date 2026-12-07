@@ -125,8 +125,8 @@ describe('one stored queue per tab', () => {
     a.dispatch(create(1));
     b.dispatch(create(2));
     await until(() => queueKeys().length === 2, 'both queues');
-    a.stop();
-    await a.clearCache();
+    b.stop(); // a closed tab's queue goes too
+    await a.signOutHere();
     expect(queueKeys()).toEqual([]);
     expect(idb.has('snap:u1')).toBe(false);
   });

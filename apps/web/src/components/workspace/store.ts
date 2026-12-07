@@ -18,7 +18,8 @@ import { applyEffects, captureLane, fromSnapshot, locate, mergeQueues, notesByLa
  * Ops carry an opId and are retried until the server answers; a repeated opId gets its
  * stored receipt, so a retry never applies twice. Pending ops and the last confirmed
  * state are kept in IndexedDB per user: the board opens instantly and survives being
- * offline. Signing out clears it; a session that ends by itself keeps the pending ops.
+ * offline. Signing out clears it, in every tab of this person (told on a BroadcastChannel);
+ * a session that ends by itself keeps the pending ops.
  *
  * Each tab keeps its pending ops under its own key (`queue:<user>:<tab>`), with a Web Lock
  * of that name held while it runs: tabs never overwrite each other's, and a tab that boots
@@ -141,6 +142,10 @@ export class WorkspaceStore {
   private titles = new Map<string, string>();
   /** The most one request carries. Halved for good each time one is refused as too large: a proxy may take less than the server. */
   private batchBytes = MAX_BATCH_BYTES;
+  /** Where a tab that signs this person out tells the others (one's own workspace only). Open until then, stopped or not. */
+  private channel: BroadcastChannel | null = null;
+  /** This person signed out on this browser: nothing of theirs is written to the device again. */
+  private gone = false;
 
   constructor(
     private readonly userId: string,
@@ -190,10 +195,14 @@ export class WorkspaceStore {
 
   /** Safe to call again after stop() (React runs effects twice in development). */
   start() {
-    if (this.running) return;
+    if (this.running || this.gone) return;
     this.running = true;
     window.addEventListener('online', this.onOnline);
     window.addEventListener('offline', this.onOffline);
+    if (this.source.cache && !this.channel) {
+      this.channel = signOutChannel();
+      this.channel?.addEventListener('message', this.onSignOut);
+    }
     void this.boot();
   }
 
@@ -281,6 +290,8 @@ export class WorkspaceStore {
       if (k !== legacy && (!k.startsWith(`${legacy}:`) || k === this.queueKey)) continue;
       await whileFree(k, async () => {
         const queue = await get<Pending[]>(k, idb);
+        // Stopped meanwhile (signed out in another tab): the queue stays where it was.
+        if (!this.running) return;
         if (Array.isArray(queue) && queue.length) {
           const now = Date.now();
           const taken = queue.map((p) => ({ ...p, at: typeof p.at === 'number' ? p.at : now }));
@@ -351,6 +362,8 @@ export class WorkspaceStore {
    * someone else does.
    */
   private signedOut() {
+    // Signed out in another tab first: it was told to forget, and it already left.
+    if (this.gone) return;
     // The lock stays until the last write: a tab booting meanwhile would take the queue, then find it again.
     const unlock = this.unlock;
     this.unlock = null;
@@ -362,7 +375,7 @@ export class WorkspaceStore {
   }
 
   private async keepQueueOnly() {
-    if (!this.source.cache) return;
+    if (!this.source.cache || this.gone) return;
     const idb = this.idb ?? openCache();
     if (!idb) return;
     try {
@@ -370,19 +383,66 @@ export class WorkspaceStore {
       await Promise.all([del(`snap:${this.userId}`, idb), this.pending.length ? set(this.queueKey, this.pending, idb) : del(this.queueKey, idb)]);
     } catch {
       // private browsing, quota
+    } finally {
+      // Told meanwhile that this person signed out: that write is undone.
+      if (this.gone) await this.forget(false);
     }
   }
 
-  /** Signing out on this page: nothing of the workspace stays on this device, the queues of every tab included. */
-  async clearCache() {
-    if (!this.source.cache) return;
-    const idb = this.idb ?? openCache();
-    if (!idb) return;
+  /**
+   * The sign-out button, on this page, once the server forgot the session (told before,
+   * another tab would go to the sign-in page while the cookie still lives, and be sent back
+   * into the workspace). Nothing of the workspace stays on this device: this page stops,
+   * this person's other tabs are told to stop and forget theirs, and the queues of every
+   * tab go. The message says only whose session ended.
+   */
+  async signOutHere() {
+    if (!this.source.cache || this.gone) return;
+    const channel = this.channel ?? signOutChannel();
     try {
-      const mine = (await keys(idb)).map(String).filter((k) => ownKey(k, this.userId));
-      await Promise.all(mine.map((k) => del(k, idb)));
+      channel?.postMessage({ signedOut: this.userId } satisfies SignOutMessage);
     } catch {
-      // nothing cached
+      // closed: the other tabs learn it from their next request (401)
+    }
+    if (channel !== this.channel) channel?.close();
+    await this.forget(true);
+  }
+
+  /** Another tab signed this person out: this one stops, forgets what it cached and leaves. */
+  private onSignOut = (e: MessageEvent<unknown>) => {
+    const data = e.data as Partial<SignOutMessage> | null;
+    if (data?.signedOut !== this.userId || this.gone) return;
+    const here = this.running;
+    void this.forget(false).finally(() => {
+      // A store already leaving by itself (a 401) goes on its own; a stopped one has no page to leave.
+      if (here) this.onSignedOut();
+    });
+  };
+
+  /**
+   * From now on nothing of this person is written here: the store stops for good, and its
+   * snapshot and queue are deleted (every tab's queue, for the button). The lock is let go
+   * after, so no tab takes the queue in between. A write already started lands first:
+   * IndexedDB runs them in the order they began.
+   */
+  private async forget(everyTab: boolean) {
+    this.gone = true;
+    const unlock = this.unlock;
+    this.unlock = null;
+    this.stop();
+    this.channel?.close();
+    this.channel = null;
+    const idb = this.idb ?? openCache();
+    this.idb = null;
+    try {
+      if (idb) {
+        const mine = everyTab ? (await keys(idb)).map(String).filter((k) => ownKey(k, this.userId)) : [`snap:${this.userId}`, this.queueKey];
+        await Promise.all(mine.map((k) => del(k, idb)));
+      }
+    } catch {
+      // nothing cached, private browsing
+    } finally {
+      unlock?.();
     }
   }
 
@@ -469,6 +529,7 @@ export class WorkspaceStore {
     try {
       const res = await fetch('/api/auth/session', { credentials: 'same-origin', cache: 'no-store' });
       const session = res.ok ? ((await res.json()) as { user?: unknown } | null) : null;
+      if (!this.running) return;
       if (res.ok && !session?.user) return this.signedOut();
     } catch {
       // offline: the online event brings it back
@@ -779,6 +840,20 @@ export class WorkspaceStore {
       if (!this.idb || !this.confirmed || !this.running) return;
       set(`snap:${this.userId}`, { v: CACHE_VERSION, snapshot: toSnapshot(this.confirmed) }, this.idb).catch(() => {});
     }, 1500);
+  }
+}
+
+/** What a tab that signs out tells the others: whose session ended, nothing else. */
+interface SignOutMessage {
+  signedOut: string;
+}
+
+/** The tabs of this browser, where it has BroadcastChannel; without it, a tab signs out alone, as before. */
+function signOutChannel(): BroadcastChannel | null {
+  try {
+    return typeof BroadcastChannel === 'function' ? new BroadcastChannel('noergo:sign-out') : null;
+  } catch {
+    return null;
   }
 }
 
