@@ -75,6 +75,10 @@ you can derive; these you cannot. Break one only with a reason written in the co
   they would fill the owner's storage.
 - A component file must not differ from a module only in case (`Cover.tsx` next to
   `cover.ts`): macOS resolves both to one file and the build breaks only there.
+- The body editor queues every save at once (`BodySync`, text-sync.ts), never waiting on an
+  answer. A queued op may be replaced in place (`store.revise`) only until it first goes
+  out; after that, answered or not, never: its opId may hold a receipt, and the replay would
+  answer for the old text. Each answer's own effect, not the store, says what the body held.
 
 ## Sign-in (apps/web/src/auth.ts, packages/core/src/identity.ts)
 - Auth.js does the OAuth dance only. It has no adapter and no tables. Accounts, links and the

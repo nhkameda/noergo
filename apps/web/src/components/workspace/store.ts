@@ -92,6 +92,8 @@ export class WorkspaceStore {
   private state: WorkspaceState = { data: null, agentMarks: new Map(), agentWriting: null, agentSeen: false, connection: 'loading', unsynced: 0, notices: [], canUndo: false, canRedo: false };
   private listeners = new Set<() => void>();
   private waiters = new Map<string, (o: Outcome) => void>();
+  /** Pending ops that have gone out at least once: the server may hold them, answered or not. */
+  private sent = new Set<string>();
   private undoStack: Step[] = [];
   private redoStack: Step[] = [];
   private es: EventSource | null = null;
@@ -359,7 +361,7 @@ export class WorkspaceStore {
    * Queues operations: they show at once and are sent in order. Invalid ops (a bug, or a
    * value the server would refuse) are refused here and never queued.
    */
-  dispatch(ops: Op | Op[], opts: { local?: Pending['local']; quiet?: boolean; undo?: Op[]; redo?: Op[] } = {}): Promise<Outcome>[] {
+  dispatch(ops: Op | Op[], opts: { local?: Pending['local']; quiet?: boolean; undo?: Op[]; redo?: Op[]; opId?: string } = {}): Promise<Outcome>[] {
     const list = Array.isArray(ops) ? ops : [ops];
     if (this.readOnly) {
       // The screen offers no way to change a view-only link; a key or a gesture missed is refused here.
@@ -368,7 +370,8 @@ export class WorkspaceStore {
     }
     const accepted: Pending[] = [];
     const outcomes = list.map((op) => {
-      const opId = newId();
+      // A caller that may revise() the op later names it.
+      const opId = (list.length === 1 && opts.opId) || newId();
       const parsed = opSchema.safeParse(op);
       if (!parsed.success) {
         console.warn('[noergo] refused op', op.type, parsed.error.issues[0]?.message);
@@ -388,6 +391,23 @@ export class WorkspaceStore {
     this.saveQueue();
     void this.flush();
     return outcomes;
+  }
+
+  /**
+   * Replaces a queued op that has not gone out yet with a newer version of it, under the
+   * same opId (the body editor's text, as it is now). False once it has been sent, even
+   * with no answer: the server may hold its receipt, and that opId would then answer for
+   * the old content and drop the new one. False too for an op that is not valid.
+   */
+  revise(opId: string, op: Op, local?: Pending['local']): boolean {
+    const at = this.pending.findIndex((p) => p.opId === opId);
+    if (at < 0 || this.sent.has(opId)) return false;
+    const parsed = opSchema.safeParse(op);
+    if (!parsed.success) return false;
+    this.pending = this.pending.map((p, i) => (i === at ? { ...p, op: parsed.data, ...(local ? { local } : {}) } : p));
+    this.recompute();
+    this.saveQueue();
+    return true;
   }
 
   /** Folds or opens ideas on this screen only (a link that only shows). */
@@ -432,6 +452,7 @@ export class WorkspaceStore {
       return;
     }
     const batch = this.takeBatch();
+    for (const p of batch) this.sent.add(p.opId);
     this.sending = true;
     let res: Response;
     try {
@@ -483,6 +504,7 @@ export class WorkspaceStore {
       else if (r.status === 'rejected') this.notify({ tone: 'error', key: r.error.code === 'not_found' ? 'gone' : r.error.code === 'limit_reached' ? 'limit' : 'refused' });
       this.waiters.get(r.opId)?.(r);
       this.waiters.delete(r.opId);
+      this.sent.delete(r.opId);
     }
     this.pending = this.pending.filter((p) => !done.has(p.opId));
     this.recompute();
