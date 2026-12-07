@@ -153,6 +153,12 @@ you can derive; these you cannot. Break one only with a reason written in the co
   exists, and a rename rewrites private bodies. The guard runs before a receipt replays.
 - Anonymous rate limits count by X-Real-IP, so the reverse proxy must set it, never pass
   the client's on (docker/Caddyfile does).
+- A limit keyed by something anyone can invent (an address, a guessed token) goes through
+  `rateLimitAnonymous`, never `rateLimit`: the two tables are separate so a flood cannot
+  crowd out or reset signed-in people, and a full table evicts, it never refuses. An IPv6
+  address counts as its /64 (`networkKey`). X-Forwarded-For is never read.
+- A live stream keeps its slot until the client has read everything or left
+  (`lib/change-stream.ts`): the caps on streams are what bounds the memory they hold.
 - A shared thought travels under a stand-in board whose id is the thought's own, with its
   title: never the real board's id or name. Its lanes carry that boardId.
 - The card a pasted shared link becomes (Open Graph) is generic and never carries the title
