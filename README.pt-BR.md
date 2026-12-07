@@ -18,7 +18,9 @@ Fale com o ChatGPT, o Claude ou o Grok e veja o mapa mental se desenhar.</p>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/nhkameda/noergo" alt="Licença: AGPL-3.0"></a>
 </p>
 
-<p align="center"><a href="https://noergo.com/pt/demo"><img src="docs/img/map-pt.png" alt="Um mapa mental chamado “Lançar a newsletter”: cinco ramos em cinco cores em volta do centro, cada ideia escrita por um agente" width="920"></a></p>
+<p align="center"><a href="https://noergo.com/pt/demo"><img src="docs/img/map-pt.gif" alt="Um mapa mental chamado “Lançar a newsletter” crescendo na tela: um agente escreve cada ideia e cinco ramos em cinco cores saem do centro" width="920"></a></p>
+
+<p align="center"><sub>Gravado no app de verdade, enquanto um agente escreve pelo MCP. <a href="https://noergo.com/pt/demo">Abra este mapa</a> · <a href="https://noergo.com/assets/filme/noergo-pt.mp4">Veja o vídeo de 36 segundos</a> (com som)</sub></p>
 
 ## O que é
 
@@ -31,6 +33,7 @@ livro. Dá para olhar as ideias dele de três jeitos, e o conteúdo é o mesmo n
 
 | Colunas | Cards | Mapa mental |
 |---|---|---|
+| <img src="docs/img/columns-pt.png" alt="O quadro em Colunas: quatro colunas coloridas, cada ideia num card" width="290"> | <img src="docs/img/cards-pt.png" alt="O mesmo quadro em Cards: quatro cartões com as suas capas" width="290"> | <img src="docs/img/mindmap-pt.png" alt="O pensamento “Lançar a newsletter” em mapa mental" width="290"> |
 | Cada pensamento é uma coluna e cada ideia, um card de arrastar. | Cada pensamento é um cartão com capa e cor. | O pensamento fica no meio e as ideias saem dele em ramos. |
 
 O que um agente escreve leva o nome dele, aparece destacado na hora em que chega e pode ser

@@ -18,7 +18,9 @@
 <a href="LICENSE"><img src="https://img.shields.io/github/license/nhkameda/noergo" alt="许可证：AGPL-3.0"></a>
 </p>
 
-<p align="center"><a href="https://noergo.com/zh/demo"><img src="docs/img/map-zh.png" alt="一张名为“办一份周刊”的思维导图：中心周围五个分支、五种颜色，每个点子都由智能体写下" width="920"></a></p>
+<p align="center"><a href="https://noergo.com/zh/demo"><img src="docs/img/map-zh.gif" alt="名为“办一份周刊”的思维导图在屏幕上长出来：智能体写下每个点子，五个分支、五种颜色从中心伸展开" width="920"></a></p>
+
+<p align="center"><sub>录自真实应用，智能体正通过 MCP 写入。<a href="https://noergo.com/zh/demo">打开这张导图</a> · <a href="https://noergo.com/assets/filme/noergo-zh.mp4">看 37 秒的视频</a>（有声音）</sub></p>
 
 ## 这是什么
 
@@ -30,6 +32,7 @@
 
 | 列 | 卡片 | 思维导图 |
 |---|---|---|
+| <img src="docs/img/columns-zh.png" alt="列视图中的白板：四个彩色的列，每个点子是一张卡片" width="290"> | <img src="docs/img/cards-zh.png" alt="同一块白板的卡片视图：四张带封面的卡片" width="290"> | <img src="docs/img/mindmap-zh.png" alt="想法“办一份周刊”的思维导图" width="290"> |
 | 每个想法是一列，每个点子是一张可以拖动的卡片。 | 每个想法是一张带封面和颜色的卡片。 | 想法在中间，点子向四周分出枝来。 |
 
 智能体写下的内容都署着它的名字，到达时会高亮显示，也可以撤销。智能体不会彻底删除任何
