@@ -1,4 +1,4 @@
-import { cursorSeq, rateLimitAnonymous, resolveShare, shareCursor, shareIdOfToken, shareToken, type SharedLink } from '@noergo/core';
+import { cursorSeq, networkKey, rateLimitAnonymous, resolveShare, shareCursor, shareIdOfToken, shareToken, type SharedLink } from '@noergo/core';
 import { apiError } from './api';
 import { PUBLIC_URL } from './env';
 
@@ -23,14 +23,14 @@ export function sharedStart(req: Request, link: SharedLink): number | null {
 }
 
 /**
- * The visitor's address as the reverse proxy saw it, for the rate limits of people without
- * an account (a link is opened by anyone holding it). The proxy must set X-Real-IP itself,
- * never pass on the client's (docker/Caddyfile does; any other proxy must too).
+ * Who a visitor is for the limits of people without an account (a link is opened by anyone
+ * holding it): their address as the reverse proxy saw it, an IPv6 one by its /64
+ * (core networkKey). The proxy must set X-Real-IP itself, never pass on the client's
+ * (docker/Caddyfile does; any other proxy must too).
  */
 export function visitorKey(req: Request): string {
   const real = req.headers.get('x-real-ip')?.trim();
-  if (real) return real;
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  return networkKey(real || req.headers.get('x-forwarded-for')?.split(',')[0]);
 }
 
 /** The link of an API request under /api/shared/<token>, rate-limited per link and visitor; or the answer to give instead. */
