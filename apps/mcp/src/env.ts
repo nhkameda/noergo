@@ -18,12 +18,15 @@ export const PORT = Number(process.env.MCP_PORT ?? 3042);
 export const HOST = process.env.MCP_HOST ?? '127.0.0.1';
 
 /**
- * Hosts whose Client ID Metadata Documents are fetched (ChatGPT, Claude). Any other client
- * registers dynamically. Fetching only from known hosts keeps the authorization server from
- * being used to reach arbitrary URLs. Empty means the default; `none` turns it off.
+ * Hosts whose Client ID Metadata Documents are fetched (ChatGPT, Claude, VS Code). Any other
+ * client registers dynamically. Fetching only from known hosts keeps the authorization server
+ * from being used to reach arbitrary URLs. Empty means the default; `none` turns it off.
+ *
+ * A client that prefers a metadata document presents one whenever the server says it takes
+ * them, and does not fall back to registering: its host has to be here, or it cannot connect.
  */
 export const CIMD_HOSTS = new Set(
-  (process.env.MCP_CIMD_HOSTS || 'chatgpt.com,claude.ai,claude.com')
+  (process.env.MCP_CIMD_HOSTS || 'chatgpt.com,claude.ai,claude.com,vscode.dev')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
