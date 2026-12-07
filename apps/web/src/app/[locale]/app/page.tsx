@@ -1,4 +1,4 @@
-import { isAdmin, recordSignupRef, touchSeen } from '@noergo/core';
+import { agentAccessAllowed, firstSteps, isAdmin, recordSignupRef, touchSeen } from '@noergo/core';
 import type { Locale } from '@noergo/i18n';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -28,7 +28,9 @@ export default async function AppPage({ params, searchParams }: { params: Promis
   // Usage milestones: neither call throws, and the page does not wait for them.
   void touchSeen(userId);
   if (ref) void recordSignupRef(userId, ref);
-  const adminHref = role === 'admin' && (await isAdmin(userId)) ? getPathname({ href: '/admin', locale }) : undefined;
+  // The "First steps" list: only for an account that may connect agents (firstSteps never throws).
+  const [admin, allowed, progress] = await Promise.all([role === 'admin' ? isAdmin(userId) : false, agentAccessAllowed(userId), firstSteps(userId)]);
+  const adminHref = admin ? getPathname({ href: '/admin', locale }) : undefined;
   const signInHref = getPathname({ href: { pathname: '/signin', query: { callbackUrl: appPath } }, locale });
 
   async function signOutAction() {
@@ -36,5 +38,5 @@ export default async function AppPage({ params, searchParams }: { params: Promis
     await signOut({ redirectTo: home });
   }
 
-  return <Workspace key={userId} userId={userId} signInHref={signInHref} homeHref={home} agentsHref={agents} adminHref={adminHref} sourceUrl={SOURCE_URL} signOut={signOutAction} />;
+  return <Workspace key={userId} userId={userId} signInHref={signInHref} homeHref={home} agentsHref={agents} adminHref={adminHref} sourceUrl={SOURCE_URL} signOut={signOutAction} steps={allowed ? progress : null} />;
 }

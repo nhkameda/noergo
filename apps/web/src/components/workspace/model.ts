@@ -404,6 +404,22 @@ export function captureLane(data: Data, currentBoardId: string | null): LaneDto 
   return null;
 }
 
+/**
+ * The thought whose map "Open a mind map" opens: the one of `boardId` with the most notes
+ * (ties: the first in order). A board without thoughts gives way to the next board that has one.
+ */
+export function fullestLane(data: Data, boardId: string | null): LaneDto | null {
+  const boards = boardsOf(data.boards).map((b) => b.id);
+  const order = boardId && boards.includes(boardId) ? [boardId, ...boards.filter((id) => id !== boardId)] : boards;
+  for (const id of order) {
+    const lanes = lanesOf(data.lanes, id);
+    if (lanes.length === 0) continue;
+    const notes = notesByLane(data.notes, lanes.map((l) => l.id));
+    return lanes.reduce((best, l) => ((notes.get(l.id)?.length ?? 0) > (notes.get(best.id)?.length ?? 0) ? l : best));
+  }
+  return null;
+}
+
 export interface DueItem {
   note: NoteDto;
   lane: LaneDto;

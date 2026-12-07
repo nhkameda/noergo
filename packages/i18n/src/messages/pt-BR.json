@@ -375,6 +375,29 @@
       }
     },
     "agentWriting": "{name} está escrevendo…",
+    "firstSteps": {
+      "label": "Primeiros passos",
+      "button": "Primeiros passos: {done} de {total} feitos",
+      "progress": "{done} de {total}",
+      "progressShort": "{done}/{total}",
+      "lead": "Três passos para ver um agente escrever no seu quadro.",
+      "map": {
+        "title": "Abra um mapa mental",
+        "hint": "Suas notas, desenhadas em árvore.",
+        "action": "Abrir um"
+      },
+      "connect": {
+        "title": "Conecte um agente",
+        "hint": "ChatGPT, Claude ou Grok. Leva cerca de um minuto.",
+        "action": "Conectar"
+      },
+      "ask": {
+        "title": "Peça ideias a ele",
+        "hint": "Diga isto ao seu assistente e veja o mapa crescer:"
+      },
+      "done": "Feito",
+      "hide": "Ocultar esta lista"
+    },
     "share": {
       "menu": "Compartilhar…",
       "open": "Compartilhar “{title}”",

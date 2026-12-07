@@ -375,6 +375,29 @@
       }
     },
     "agentWriting": "{name} 正在写…",
+    "firstSteps": {
+      "label": "开始使用",
+      "button": "开始使用：已完成 {done}/{total} 步",
+      "progress": "{done}/{total}",
+      "progressShort": "{done}/{total}",
+      "lead": "三步，看智能体在你的白板上写字。",
+      "map": {
+        "title": "打开一张思维导图",
+        "hint": "你的笔记，画成一棵树。",
+        "action": "打开一张"
+      },
+      "connect": {
+        "title": "连接一个智能体",
+        "hint": "ChatGPT、Claude 或 Grok，大约一分钟。",
+        "action": "去连接"
+      },
+      "ask": {
+        "title": "让它出点子",
+        "hint": "把这句话说给你的助手，看导图长出来："
+      },
+      "done": "已完成",
+      "hide": "不再显示"
+    },
     "share": {
       "menu": "分享…",
       "open": "分享“{title}”",
