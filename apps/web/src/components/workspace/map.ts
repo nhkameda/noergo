@@ -280,7 +280,11 @@ export function treeLayout(mode: TreeMode, rootKey: NodeKey, root: XY, branches:
   const loose: NodeKey[] = [];
   for (const b of branches) {
     if (b.parent === null) loose.push(b.key);
-    else kids.set(b.parent, [...(kids.get(b.parent) ?? []), b.key]);
+    else {
+      const list = kids.get(b.parent);
+      if (list) list.push(b.key);
+      else kids.set(b.parent, [b.key]);
+    }
   }
   const down = mode === 'down';
   const along = (k: NodeKey) => (down ? size(k).w : size(k).h);
@@ -298,17 +302,56 @@ export function treeLayout(mode: TreeMode, rootKey: NodeKey, root: XY, branches:
     mid: number;
     length: number;
   }
+  // Every walk below keeps the ideas still open on a stack of its own, never on the call
+  // stack: a chain of ideas as long as anyone cares to make must not overflow it. Each walk
+  // takes the ideas in the order a recursion would, so the layout is the same.
   const memo = [new Map<NodeKey, Room>(), new Map<NodeKey, Room>()];
-  const room = (k: NodeKey, full: boolean): Room => {
+  /** An idea being measured: its own ideas stacked so far, the first `i` of `list`. */
+  interface Measuring {
+    k: NodeKey;
+    half: number;
+    list: readonly NodeKey[];
+    i: number;
+    cursor: number;
+    centres: number[];
+  }
+  const room = (top: NodeKey, full: boolean): Room => {
     const m = memo[full ? 1 : 0]!;
-    const hit = m.get(k);
+    const hit = m.get(top);
     if (hit) return hit;
-    const half = along(k) / 2;
-    m.set(k, { before: half, after: half });
-    const s = stack(k, listOf(k, full), full);
-    const v = s ? { before: Math.max(half, s.mid), after: Math.max(half, s.length - s.mid) } : { before: half, after: half };
-    m.set(k, v);
-    return v;
+    // While it is measured an idea counts as its own size, so a loop ends.
+    const measure = (k: NodeKey): Measuring => {
+      const half = along(k) / 2;
+      m.set(k, { before: half, after: half });
+      return { k, half, list: listOf(k, full), i: 0, cursor: 0, centres: [] };
+    };
+    const add = (f: Measuring, r: Room) => {
+      f.centres.push(f.cursor + r.before);
+      f.cursor += r.before + r.after;
+      f.i++;
+    };
+    const open = [measure(top)];
+    for (;;) {
+      const f = open.at(-1)!;
+      if (f.i < f.list.length) {
+        const c = f.list[f.i]!;
+        if (f.i) f.cursor += gap(f.k, f.list[f.i - 1]!, c, full);
+        const r = m.get(c);
+        if (r) add(f, r);
+        else open.push(measure(c));
+        continue;
+      }
+      let v: Room = { before: f.half, after: f.half };
+      if (f.list.length) {
+        const mid = (f.centres[0]! + f.centres.at(-1)!) / 2;
+        v = { before: Math.max(f.half, mid), after: Math.max(f.half, f.cursor - mid) };
+      }
+      m.set(f.k, v);
+      open.pop();
+      const under = open.at(-1);
+      if (!under) return v;
+      add(under, v);
+    }
   };
   const stack = (parent: NodeKey, list: readonly NodeKey[], full: boolean): Stack | null => {
     if (!list.length) return null;
@@ -323,32 +366,53 @@ export function treeLayout(mode: TreeMode, rootKey: NodeKey, root: XY, branches:
     return { centres, mid: (centres[0]! + centres.at(-1)!) / 2, length: cursor };
   };
 
-  const out = new Map<NodeKey, XY>();
-  const placeKids = (k: NodeKey, at: XY, dir: 1 | -1, list: readonly NodeKey[], full: boolean, into: Map<NodeKey, XY>, seen: Set<NodeKey>) => {
+  // Placing is a walk of tasks: an idea, then each of its own with everything below it, then
+  // what a fold of it hides, laid out apart and kept where nothing else is.
+  type Task =
+    | { kind: 'place'; k: NodeKey; at: XY; dir: 1 | -1; full: boolean; into: Map<NodeKey, XY>; seen: Set<NodeKey> }
+    | { kind: 'fold'; k: NodeKey; at: XY; dir: 1 | -1; into: Map<NodeKey, XY>; seen: Set<NodeKey> }
+    | { kind: 'merge'; from: ReadonlyMap<NodeKey, XY>; into: Map<NodeKey, XY>; seen: ReadonlySet<NodeKey> };
+  /** Queues `list`, the ideas hanging from `k` at `at`, each where it goes, the first one on top. */
+  const queueKids = (todo: Task[], k: NodeKey, at: XY, dir: 1 | -1, list: readonly NodeKey[], full: boolean, into: Map<NodeKey, XY>, seen: Set<NodeKey>) => {
     const s = stack(k, list, full);
     if (!s) return;
-    for (const [i, c] of list.entries()) {
+    const spots = list.map((c, i): XY => {
       const across = (down ? at.x : at.y) + s.centres[i]! - s.mid;
-      const p = down
+      return down
         ? { x: across, y: at.y + size(k).h / 2 + (k === rootKey ? GAP_ROOT : GAP_DOWN) + size(c).h / 2 }
         : { x: at.x + dir * (size(k).w / 2 + (k === rootKey ? GAP_ROOT : GAP_OUT) + size(c).w / 2), y: across };
-      place(c, p, dir, full, into, seen);
+    });
+    for (let i = list.length - 1; i >= 0; i--) todo.push({ kind: 'place', k: list[i]!, at: spots[i]!, dir, full, into, seen });
+  };
+  const run = (todo: Task[]) => {
+    for (let task = todo.pop(); task; task = todo.pop()) {
+      if (task.kind === 'merge') {
+        for (const [h, p] of task.from) if (!task.into.has(h) && !task.seen.has(h)) task.into.set(h, p);
+      } else if (task.kind === 'fold') {
+        // What a fold hides, laid out as if open, around the idea that hides it.
+        const all = new Map<NodeKey, XY>();
+        todo.push({ kind: 'merge', from: all, into: task.into, seen: task.seen });
+        queueKids(todo, task.k, task.at, task.dir, listOf(task.k, true), true, all, new Set([task.k]));
+      } else {
+        const { k, at, dir, full, into, seen } = task;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        into.set(k, at);
+        const list = listOf(k, full);
+        // After everything below it on show.
+        if (!full && list.length < (kids.get(k)?.length ?? 0)) todo.push({ kind: 'fold', k, at, dir, into, seen });
+        queueKids(todo, k, at, dir, list, full, into, seen);
+      }
     }
   };
-  const place = (k: NodeKey, at: XY, dir: 1 | -1, full: boolean, into: Map<NodeKey, XY>, seen: Set<NodeKey>) => {
-    if (seen.has(k)) return;
-    seen.add(k);
-    into.set(k, at);
-    const list = listOf(k, full);
-    placeKids(k, at, dir, list, full, into, seen);
-    // What a fold hides, laid out as if open, around the idea that hides it.
-    if (!full && list.length < (kids.get(k)?.length ?? 0)) {
-      const all = new Map<NodeKey, XY>();
-      placeKids(k, at, dir, listOf(k, true), true, all, new Set([k]));
-      for (const [h, p] of all) if (!into.has(h) && !seen.has(h)) into.set(h, p);
-    }
+  const placeKids = (k: NodeKey, at: XY, dir: 1 | -1, list: readonly NodeKey[], full: boolean, into: Map<NodeKey, XY>, seen: Set<NodeKey>) => {
+    const todo: Task[] = [];
+    queueKids(todo, k, at, dir, list, full, into, seen);
+    run(todo);
   };
+  const place = (k: NodeKey, at: XY, dir: 1 | -1, full: boolean, into: Map<NodeKey, XY>, seen: Set<NodeKey>) => run([{ kind: 'place', k, at, dir, full, into, seen }]);
 
+  const out = new Map<NodeKey, XY>();
   // The main branches, around the centre.
   const R = { x: root.x, y: root.y };
   out.set(rootKey, R);

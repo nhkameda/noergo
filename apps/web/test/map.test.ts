@@ -2,7 +2,7 @@ import type { LaneDto, LayoutDto, LinkDto, NoteDto } from '@noergo/core/dto';
 import { opSchema, type Op } from '@noergo/core/ops/schema';
 import { describe, expect, it } from 'vitest';
 import { BRANCH_COLORS, COLORS } from '@noergo/core/limits';
-import { boundary, branchColors, buildPath, childSpot, edgeBetween, FOLLOW_REST_MS, geometry, laneMap, mayFollow, openingView, ROOT_DEFAULT, treeLayout, viewFor, zoomAt, type Box, type Branch, type WH } from '@/components/workspace/map';
+import { boundary, branchColors, buildPath, childSpot, edgeBetween, FOLLOW_REST_MS, geometry, laneMap, mayFollow, openingView, ROOT_DEFAULT, TREE_MODES, treeLayout, viewFor, zoomAt, type Box, type Branch, type WH } from '@/components/workspace/map';
 import { hangingPair, mapBranches, mapTree } from '@/components/workspace/tree';
 import { fromSnapshot, withPending, type Data } from '@/components/workspace/model';
 
@@ -271,6 +271,26 @@ describe('layouts from the tree', () => {
     const q = treeLayout('balanced', 'r', { x: 0, y: 0 }, more, new Set(), sized);
     expect(q.get('b1')!.x).toBeLessThan(q.get('b')!.x);
     expect(apart(q, [...ALL, 'b1'])).toBeNull();
+  });
+
+  it('lays out a chain of 20,000 ideas in every mode, folded or not, without running out of stack', () => {
+    const n = 20_000;
+    const chain: Branch[] = Array.from({ length: n }, (_, i) => ({ key: `c${i}`, parent: i ? `c${i - 1}` : 'r' }));
+    // The same again, hanging from nothing, laid out under the map.
+    const loose: Branch[] = Array.from({ length: n }, (_, i) => ({ key: `z${i}`, parent: i ? `z${i - 1}` : null }));
+    // A fold halfway down each: what it hides still gets its spot, as if open.
+    const folded = new Set([...chain.slice(n / 2), ...loose.slice(n / 2)].map((b) => b.key));
+    const one = () => ({ w: 100, h: 30 });
+    for (const mode of TREE_MODES) {
+      for (const hidden of [new Set<string>(), folded]) {
+        const p = treeLayout(mode, 'r', { x: 0, y: 0 }, [...chain, ...loose], hidden, one);
+        expect(p.size).toBe(2 * n + 1);
+        // Each idea one step further out than the one it hangs from: 50 + 84 + 50 from the centre, then 50 + 52 + 50 (or 15 + 84 + 15, then 15 + 56 + 15, downward).
+        const last = p.get(`c${n - 1}`)!;
+        if (mode === 'down') expect(last).toEqual({ x: 0, y: 114 + 86 * (n - 1) });
+        else expect(last).toEqual({ x: (mode === 'left' ? -1 : 1) * (184 + 152 * (n - 1)), y: 0 });
+      }
+    }
   });
 
   it('reads the tree of a column: what hangs from the centre is a main branch, the rest from nothing', () => {
