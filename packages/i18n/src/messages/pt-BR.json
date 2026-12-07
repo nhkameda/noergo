@@ -471,6 +471,27 @@
       "alt": "Imagem"
     }
   },
+  "versions": {
+    "open": "Versões anteriores",
+    "title": "Versões anteriores",
+    "hint": "O que esta ideia dizia antes de cada mudança. Escolha uma para ler.",
+    "loading": "Carregando as versões anteriores…",
+    "loadingOne": "Carregando esta versão…",
+    "empty": "Ainda não há versões anteriores.",
+    "failed": "Não deu para carregar as versões anteriores.",
+    "retry": "Tentar de novo",
+    "writtenBy": "Texto de <who>{name}</who>",
+    "replacedBy": "substituído por <who>{name}</who>",
+    "someone": "alguém",
+    "untitled": "Sem título",
+    "noText": "Sem texto",
+    "more": "Mostrando as {count} mais recentes.",
+    "restore": "Restaurar esta versão",
+    "restoreHint": "O texto volta para o editor como uma edição sua, e ⌘Z desfaz.",
+    "isCurrent": "É o que a ideia tem agora.",
+    "backToList": "Voltar à lista",
+    "backToIdea": "Voltar à ideia"
+  },
   "footer": {
     "openSource": "O noergo é open source (AGPL-3.0).",
     "terms": "Termos",

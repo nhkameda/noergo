@@ -1,0 +1,93 @@
+/* ───────────────────────────── earlier versions of an idea (EarlierVersions.tsx) */
+
+/* While the versions show, the idea's page stays mounted under them, out of sight and out of
+   the tab order: its body editor keeps what is unsent. */
+.w-drawer[data-versions] > :not(.w-versions) { display: none !important; }
+
+/* The quiet way in, under the body. */
+.w-versions__open {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: calc(-1 * var(--nr-space-2));
+  padding: 0 var(--nr-space-2);
+  border: 0;
+  border-radius: var(--nr-radius-md);
+  background: transparent;
+  color: var(--nr-text-muted);
+  font: inherit;
+  font-size: var(--nr-text-sm);
+  cursor: pointer;
+}
+.w-versions__open:hover { background: var(--nr-fill-hover); color: var(--nr-text); }
+.w-versions__open svg { width: 16px; height: 16px; }
+.w-versions__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--nr-surface-sunken);
+  font: 700 11px/18px var(--nr-font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.w-versions { display: grid; align-content: start; gap: var(--nr-space-3); min-width: 0; }
+.w-versions__head { display: flex; align-items: center; gap: var(--nr-space-2); }
+.w-versions__heading { margin: 0; font: var(--nr-weight-bold) var(--nr-text-lg) / 1.25 var(--nr-font-display); }
+.w-versions__heading:focus { outline: none; }
+.w-versions__hint { margin: 0; }
+
+.w-versions__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.w-versions__item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--nr-space-2) var(--nr-space-3);
+  border: 0;
+  border-radius: var(--nr-radius-md);
+  background: transparent;
+  color: var(--nr-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.w-versions__item:hover { background: var(--nr-fill-hover); }
+.w-versions__when { color: var(--nr-text-muted); font-size: var(--nr-text-xs); font-variant-numeric: tabular-nums; }
+.w-versions__byline { color: var(--nr-text-muted); font-size: var(--nr-text-sm); overflow-wrap: anywhere; }
+/* The dot stays with the name before it, so a narrow line breaks after it, never before. */
+.w-versions__byline > span:not(:last-child)::after { content: "\00a0· "; }
+.w-versions__who { color: var(--nr-text); font-weight: var(--nr-weight-bold); }
+/* An agent's name in uva: reserved for agents, never a person. */
+.w-versions__who[data-agent-name] { color: var(--nr-agent-text); }
+.w-versions__title { overflow: hidden; font-weight: var(--nr-weight-bold); text-overflow: ellipsis; white-space: nowrap; }
+.w-versions__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--nr-text-muted);
+  font-size: var(--nr-text-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.w-versions__read { display: grid; gap: var(--nr-space-3); min-width: 0; }
+.w-versions__meta { display: flex; flex-wrap: wrap; gap: var(--nr-space-1) var(--nr-space-2); margin: 0; color: var(--nr-text-muted); font-size: var(--nr-text-sm); }
+.w-versions__read-title { margin: 0; font: var(--nr-weight-bold) var(--nr-text-xl) / 1.3 var(--nr-font-display); overflow-wrap: anywhere; }
+.w-versions__tags { display: flex; flex-wrap: wrap; gap: var(--nr-space-1); margin: 0; }
+.w-versions__body {
+  padding: var(--nr-space-3);
+  border: 1px dashed var(--nr-border-strong);
+  border-radius: var(--nr-radius-md);
+  background: var(--nr-surface-sunken);
+}
+.w-versions__actions { display: flex; flex-wrap: wrap; gap: var(--nr-space-2); }
+.w-versions__failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nr-space-2); margin: 0; color: var(--nr-text-muted); font-size: var(--nr-text-sm); }
+
+@media (max-width: 640px) {
+  .w-versions__actions .nr-btn { flex: 1 1 auto; min-height: 44px; }
+}

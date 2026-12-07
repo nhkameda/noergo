@@ -3,8 +3,9 @@
 import type { LinkDto, NoteDto } from '@noergo/core/dto';
 import { LIMITS } from '@noergo/core/limits';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { isComposing, useWorkspace } from './context';
+import { useVersionList, VersionsButton, VersionsPanel } from './EarlierVersions';
 import { IconCheck, IconClose, IconFold, IconImage, IconUnfold } from './icons';
 import { Markdown } from './Markdown';
 import { boardsOf, fold, lanesOf, locate, type Data } from './model';
@@ -27,12 +28,21 @@ const textareaField = (el: HTMLTextAreaElement): BodyField => ({
   replace: (before, after) => replaceText(el, before, after),
 });
 
+/** What the drawer may ask of its body editor. */
+export interface BodyControl {
+  /**
+   * Replaces the whole text, as a person selecting it all and typing over it would, then
+   * calls `then`. False when the editor has no text to replace yet.
+   */
+  replaceAll(text: string, then: () => void): boolean;
+}
+
 /**
  * The body, edited as Markdown text. The textarea owns its text (no React state per
  * keystroke); saves are patches queued at once (BodySync in text-sync.ts), and whatever
  * arrives from elsewhere (an agent appending, another tab) is merged under the caret.
  */
-export function BodyEditor({ note, onWikilink }: { note: NoteDto; onWikilink: (target: string) => void }) {
+export function BodyEditor({ note, onWikilink, controlRef }: { note: NoteDto; onWikilink: (target: string) => void; controlRef?: Ref<BodyControl> }) {
   const t = useTranslations('app');
   const { store, can } = useWorkspace();
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -83,6 +93,36 @@ export function BodyEditor({ note, onWikilink }: { note: NoteDto; onWikilink: (t
       save();
     };
   }, [save]);
+
+  // An earlier version goes back through the editor, never by a write of its own: the text
+  // replaced in the textarea with insertText, which keeps it on the browser's undo stack (so
+  // ⌘Z there undoes it, where setting `value` would wipe the stack), then saved by BodySync
+  // like any edit: queued at once, kept offline, merged or refused as any edit would be.
+  useImperativeHandle(
+    controlRef,
+    () => ({
+      replaceAll(text, then) {
+        const el = ta.current;
+        const s = sync.current;
+        if (!el || !s) return false;
+        setPreviewText(null);
+        setMode('edit');
+        // The textarea shows once React has rendered the mode.
+        requestAnimationFrame(() => {
+          if (el.value !== text) {
+            el.focus();
+            el.select();
+            const typed = text ? document.execCommand('insertText', false, text) : document.execCommand('delete');
+            if (!typed || el.value !== text) el.value = text;
+          }
+          s.save();
+          then();
+        });
+        return true;
+      },
+    }),
+    [],
+  );
 
   const toPreview = () => {
     const s = sync.current;
@@ -461,9 +501,22 @@ export function NoteDrawer({ data, noteId, onClose }: { data: Data; noteId: stri
   const format = useFormatter();
   // "Updated 3 minutes ago" moves on while the note stays open.
   const now = useNow({ updateInterval: 60_000 });
-  const { actions, can } = useWorkspace();
+  const { actions, can, store } = useWorkspace();
   const where = locate(data, noteId);
   const panel = useRef<HTMLElement>(null);
+  const bodyControl = useRef<BodyControl | null>(null);
+  // Earlier versions: only in one's own workspace (a shared link never reads them).
+  const versions = useVersionList(noteId, where?.note.version, can.own && store.api === '/api');
+  const [versionsOf, setVersionsOf] = useState<string | null>(null);
+  const showVersions = versionsOf === noteId;
+  const openVersions = () => {
+    versions.reload();
+    setVersionsOf(noteId);
+  };
+  const closeVersions = () => {
+    setVersionsOf(null);
+    requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[data-versions-open]')?.focus());
+  };
   const { boards, lanes } = data;
   const columns = useMemo(() => boardsOf(boards).map((b) => ({ board: b, lanes: lanesOf(lanes, b.id) })), [boards, lanes]);
   const related = useMemo(() => linksOf(data, noteId), [data, noteId]);
@@ -477,6 +530,13 @@ export function NoteDrawer({ data, noteId, onClose }: { data: Data; noteId: stri
   if (!where) return null;
   const { note, lane, board } = where;
 
+  /** The body first (its editor sends it against the version it last saw), then the title and tags. */
+  const restore = (rev: { title: string; body: string; tags: string[] }) => {
+    setVersionsOf(null);
+    const fields = () => actions.restoreFields(note.id, rev.title, rev.tags);
+    if (!bodyControl.current?.replaceAll(rev.body, fields)) fields();
+  };
+
   return (
     <aside
       ref={panel}
@@ -485,10 +545,13 @@ export function NoteDrawer({ data, noteId, onClose }: { data: Data; noteId: stri
       aria-modal="false"
       aria-label={note.title || t('note.untitled')}
       tabIndex={-1}
+      data-versions={showVersions ? '' : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault();
-          onClose();
+          // Earlier versions open (focus on the drawer itself, after a click on their text): back to the idea first.
+          if (showVersions) closeVersions();
+          else onClose();
         }
       }}
     >
@@ -505,7 +568,8 @@ export function NoteDrawer({ data, noteId, onClose }: { data: Data; noteId: stri
 
       <PictureField note={note} large />
 
-      <BodyEditor key={note.id} note={note} onWikilink={openByTitle} />
+      <BodyEditor key={note.id} note={note} onWikilink={openByTitle} controlRef={bodyControl} />
+      {can.own && <VersionsButton list={versions.state.value} onOpen={openVersions} />}
 
       {/* A link that only shows: every field is there to read, none to change. */}
       <fieldset className="w-fieldset" disabled={!can.edit}>
@@ -595,6 +659,8 @@ export function NoteDrawer({ data, noteId, onClose }: { data: Data; noteId: stri
           </button>
         )}
       </footer>
+      {/* Over the idea's page, which stays mounted (hidden by versions.css): its editor keeps what is unsent. */}
+      {showVersions && <VersionsPanel note={note} list={versions.state} onBack={closeVersions} onRetry={versions.reload} onRestore={restore} onWikilink={openByTitle} />}
     </aside>
   );
 }
