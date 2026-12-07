@@ -32,6 +32,12 @@ export interface UsersTable {
   terms_version: string | null;
   terms_accepted_at: Timestamp | null;
   signup_country: string | null;
+  /** The label of the site's link the account was created from (`?ref=hero`), set once (0013). */
+  signup_ref: string | null;
+  /** When the person first changed something in their own workspace. */
+  first_change_at: Timestamp | null;
+  /** The last UTC day the person opened the app, as YYYY-MM-DD. */
+  last_seen_on: string | null;
   created_at: CreatedAt;
   updated_at: Defaulted<Date>;
   deleted_at: Timestamp | null;
@@ -90,6 +96,8 @@ export interface AgentConnectionsTable {
   created_at: CreatedAt;
   last_used_at: Timestamp | null;
   revoked_at: Timestamp | null;
+  /** When its agent first wrote (0013). */
+  first_write_at: Timestamp | null;
 }
 
 export interface ApiTokensTable {
@@ -105,6 +113,8 @@ export interface ApiTokensTable {
   created_at: CreatedAt;
   last_used_at: Timestamp | null;
   revoked_at: Timestamp | null;
+  /** When the agent using it first wrote (0013). */
+  first_write_at: Timestamp | null;
 }
 
 export interface OidcPayloadsTable {

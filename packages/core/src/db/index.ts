@@ -12,6 +12,8 @@ export type Tx = Transaction<Database>;
 // int8 columns (seq, storage_bytes) fit comfortably in a double; parse them as numbers
 // instead of the driver's default string.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v));
+// A date column (users.last_seen_on) stays the YYYY-MM-DD it is, instead of a Date at local midnight.
+pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
