@@ -20,6 +20,8 @@ export interface UsersTable {
   id: Generated<string>;
   email: string;
   email_verified_at: Timestamp | null;
+  /** When an authoritative identity (Google, Gmail or Workspace) first proved the address; null = never (0015). */
+  email_authoritative_at: Timestamp | null;
   name: Defaulted<string>;
   image: string | null;
   locale: Defaulted<Locale>;

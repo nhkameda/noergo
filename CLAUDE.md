@@ -83,10 +83,13 @@ you can derive; these you cannot. Break one only with a reason written in the co
 ## Sign-in (apps/web/src/auth.ts, packages/core/src/identity.ts)
 - Auth.js does the OAuth dance only. It has no adapter and no tables. Accounts, links and the
   signup policy live in `identity.ts`. Provider tokens are never stored.
-- Only Google, for Gmail and Workspace addresses, may join an existing account by e-mail.
-  Microsoft and generic OIDC never merge. In work tenants, Entra's `email` is whatever the
-  tenant admin typed (nOAuth), so it counts as verified only with the `xms_edov` optional
-  claim. Do not relax this to "same e-mail = same person".
+- Only Google, for Gmail and Workspace addresses, may join an existing account by e-mail,
+  and only an account whose address such an identity already proved
+  (`users.email_authoritative_at`): one opened by any other sign-in may belong to a former
+  holder of the address, who would keep their key to it. Microsoft and generic OIDC never
+  merge. In work tenants, Entra's `email` is whatever the tenant admin typed (nOAuth), so it
+  counts as verified only with the `xms_edov` optional claim. Do not relax this to "same
+  e-mail = same person".
 - Without an adapter, the `signIn` callback hands our user id to `jwt` by mutating `user`:
   Auth.js passes the same object to both. The JWT carries only the user id and epoch, and every
   read re-checks the epoch in the database.
