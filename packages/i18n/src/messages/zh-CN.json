@@ -279,6 +279,8 @@
       "openColumn": "“{title}”的导图",
       "kicker": "想法导图",
       "back": "返回看板",
+      "failed": "这张导图画不出来。",
+      "close": "关闭导图",
       "organize": "整理",
       "layout": {
         "title": "布局",

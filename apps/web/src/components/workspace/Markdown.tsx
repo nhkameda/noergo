@@ -1,9 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Component, memo, type ReactNode } from 'react';
+import { memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Contained } from './Contained';
 import { NOTE_HREF, noteTitle, withWikilinks } from './wikilink';
 
 /**
@@ -23,7 +24,7 @@ export const Markdown = memo(function Markdown({ text, onWikilink }: { text: str
   const t = useTranslations('app');
   return (
     <div className="w-md">
-      <Contained text={text} fallback={<p className="w-muted">{t('note.unreadable')}</p>}>
+      <Contained resetKey={text} fallback={<p className="w-muted">{t('note.unreadable')}</p>}>
         <Body text={text} onWikilink={onWikilink} />
       </Contained>
     </div>
@@ -66,21 +67,4 @@ function Body({ text, onWikilink }: { text: string; onWikilink: (target: string)
       {withWikilinks(text)}
     </ReactMarkdown>
   );
-}
-
-/** Shows `fallback` in place of what fails to render, until the text changes. */
-class Contained extends Component<{ text: string; fallback: ReactNode; children: ReactNode }, { failed: boolean; text: string }> {
-  override state = { failed: false, text: this.props.text };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  static getDerivedStateFromProps(props: { text: string }, state: { text: string }) {
-    return props.text === state.text ? null : { failed: false, text: props.text };
-  }
-
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
 }

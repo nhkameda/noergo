@@ -279,6 +279,8 @@
       "openColumn": "Map of “{title}”",
       "kicker": "Mind map",
       "back": "Back to the board",
+      "failed": "This map could not be drawn.",
+      "close": "Close the map",
       "organize": "Organise",
       "layout": {
         "title": "Layout",
