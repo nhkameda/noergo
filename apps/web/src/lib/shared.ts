@@ -45,3 +45,23 @@ export async function sharedRequest(req: Request, token: string, kind: string, l
   if (!limited.ok) return { error: apiError('rate_limited', 'too many requests', { retryAfter: limited.retryAfter }) };
   return { link };
 }
+
+/**
+ * Live streams of shared links one process holds open: per visitor on one link and on all
+ * links together, per link, and in all. One person with many links of their own could
+ * otherwise hold thousands. Past a cap the stream answers `too_many_streams` and the page
+ * tries again a minute later. A visitor who stops reading keeps the slot until the
+ * connection ends (lib/change-stream), so these caps also bound the memory streams hold.
+ */
+export const SHARED_STREAMS = { visitorOnLink: 8, visitor: 16, link: 200, all: 500 } as const;
+
+/** The holders a stream through a link counts against (lib/live subscribe). */
+export function sharedStreamHolders(link: SharedLink, req: Request): ReadonlyArray<readonly [key: string, max: number]> {
+  const visitor = visitorKey(req);
+  return [
+    [`share:${link.id}:${visitor}`, SHARED_STREAMS.visitorOnLink],
+    [`share-visitor:${visitor}`, SHARED_STREAMS.visitor],
+    [`share:${link.id}`, SHARED_STREAMS.link],
+    ['share', SHARED_STREAMS.all],
+  ];
+}

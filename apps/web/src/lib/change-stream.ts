@@ -6,8 +6,12 @@ import { subscribe } from './live';
 const HEARTBEAT_MS = 25_000;
 /** Streams end and reconnect hourly, which spreads them over restarted processes. */
 const LIFETIME_MS = 60 * 60_000;
-/** A client that stops reading is dropped once this much is queued for it; it resumes by seq. */
-const MAX_QUEUED_BYTES = 1024 * 1024;
+/**
+ * What may wait in memory for one client. Past it the stream stops reading the change log
+ * until the client reads; a client that stops reading holds this much (and one event), and
+ * its slot, until its connection ends, so the caps on streams bound that memory too.
+ */
+export const QUEUE_BYTES = 256 * 1024;
 
 /** One read of the change log: the next changes, "start over from a snapshot", or "no longer yours". */
 export type StreamPage = { kind: 'changes'; seq: number; changes: ChangeRow[]; more: boolean } | { kind: 'reset' } | { kind: 'gone' };
@@ -43,20 +47,24 @@ export function streamStart(req: Request): number | null {
 export function changeStream(req: Request, since: number, source: StreamSource): Response {
   let last = since;
   const encoder = new TextEncoder();
-  let close = () => {};
+  let pulled = () => {};
+  let gone = () => {};
 
   const body = new ReadableStream<Uint8Array>(
     {
       start(controller) {
-        let closed = false;
+        // open: sending. ending: nothing more to send; the client reads what is queued. over.
+        let state: 'open' | 'ending' | 'over' = 'open';
         let busy = false;
         let again = false;
+        let room: (() => void) | null = null;
 
+        const queued = () => QUEUE_BYTES - (controller.desiredSize ?? 0);
         const send = (text: string) => {
-          if (closed) return;
-          controller.enqueue(encoder.encode(text));
-          if ((controller.desiredSize ?? 0) < 0) close();
+          if (state === 'open') controller.enqueue(encoder.encode(text));
         };
+        /** Once the client has read below QUEUE_BYTES, or the stream is no longer open. */
+        const roomToSend = () => (queued() < QUEUE_BYTES ? Promise.resolve() : new Promise<void>((resolve) => (room = resolve)));
 
         // Reads every change after `last`; a wake-up during a read triggers one more pass.
         const pump = async () => {
@@ -69,26 +77,35 @@ export function changeStream(req: Request, since: number, source: StreamSource):
             do {
               again = false;
               for (;;) {
+                await roomToSend();
+                if (state !== 'open') return;
                 const page = await source.read(last);
-                if (closed) return;
+                if (state !== 'open') return;
                 if (page.kind === 'reset') {
                   send('event: reset\ndata: {}\n\n');
-                  close();
+                  end();
                   return;
                 }
                 if (page.kind === 'gone') {
                   send('event: signed-out\ndata: {}\n\n');
-                  close();
+                  end();
                   return;
                 }
-                for (const change of page.changes) send(`id: ${source.eventId ? source.eventId(change.seq) : change.seq}\nevent: change\ndata: ${JSON.stringify(change)}\n\n`);
+                // Past QUEUE_BYTES the rest of the page is let go, and read again once there is room.
+                let cut = false;
+                for (const change of page.changes) {
+                  send(`id: ${source.eventId ? source.eventId(change.seq) : change.seq}\nevent: change\ndata: ${JSON.stringify(change)}\n\n`);
+                  last = change.seq;
+                  if ((cut = queued() >= QUEUE_BYTES)) break;
+                }
+                if (cut) continue;
                 last = page.seq;
                 if (!page.more) break;
               }
-            } while (again && !closed);
+            } while (again && state === 'open');
           } catch (err) {
             console.error(`[stream] ${(err as Error).message}`);
-            close();
+            end();
           } finally {
             busy = false;
           }
@@ -97,31 +114,40 @@ export function changeStream(req: Request, since: number, source: StreamSource):
         const unsubscribe = subscribe(source.holder, source.workspaceId, () => void pump());
         if (!unsubscribe) {
           send('event: error\ndata: {"code":"too_many_streams"}\n\n');
-          closed = true;
+          state = 'over';
           controller.close();
           return;
         }
 
-        const heartbeat = setInterval(() => send(': ping\n\n'), HEARTBEAT_MS);
+        // A ping only into an empty queue: one waiting behind data adds nothing.
+        const heartbeat = setInterval(() => {
+          if (queued() === 0) send(': ping\n\n');
+        }, HEARTBEAT_MS);
         const recheck = setInterval(() => {
           source
             .recheck()
             .then((ok) => {
               if (!ok) {
                 send('event: signed-out\ndata: {}\n\n');
-                close();
+                end();
               }
             })
             .catch(() => {});
         }, source.recheckMs);
-        const lifetime = setTimeout(() => close(), LIFETIME_MS);
+        const lifetime = setTimeout(() => end(), LIFETIME_MS);
 
-        close = () => {
-          if (closed) return;
-          closed = true;
+        const stop = (next: 'ending' | 'over') => {
+          state = next;
           clearInterval(heartbeat);
           clearInterval(recheck);
           clearTimeout(lifetime);
+          room?.();
+          room = null;
+        };
+        // The slot (subscribe) is let go only once the client has read everything, or left:
+        // a client that stops reading keeps counting against the caps of its holders.
+        const finish = () => {
+          state = 'over';
           unsubscribe();
           try {
             controller.close();
@@ -129,17 +155,41 @@ export function changeStream(req: Request, since: number, source: StreamSource):
             // already closed by the client
           }
         };
-        req.signal.addEventListener('abort', () => close());
+        const end = () => {
+          if (state !== 'open') return;
+          stop('ending');
+          if (queued() === 0) finish();
+        };
+        pulled = () => {
+          if (state === 'ending' && queued() === 0) finish();
+          else if (room && queued() < QUEUE_BYTES) {
+            const resume = room;
+            room = null;
+            resume();
+          }
+        };
+        gone = () => {
+          if (state === 'over') return;
+          stop('over');
+          finish();
+        };
+        req.signal.addEventListener('abort', () => gone());
+        // Gone before we got here: Next will never read this body, nor abort again.
+        if (req.signal.aborted) return gone();
 
         // Reconnect delay with jitter, so a restart does not bring every client back at once.
         send(`retry: ${1000 + Math.floor(Math.random() * 14_000)}\n\n`);
         void pump();
       },
+      // The client read: below QUEUE_BYTES again (the pump goes on), or empty (an ending stream ends).
+      pull() {
+        pulled();
+      },
       cancel() {
-        close();
+        gone();
       },
     },
-    { highWaterMark: MAX_QUEUED_BYTES, size: (chunk) => chunk.byteLength },
+    { highWaterMark: QUEUE_BYTES, size: (chunk) => chunk.byteLength },
   );
 
   return new Response(body, {
