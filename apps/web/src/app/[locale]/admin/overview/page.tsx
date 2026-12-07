@@ -168,7 +168,7 @@ function Table({ head: titles, children }: { head: string[]; children: ReactNode
         <thead>
           <tr>
             {titles.map((title, i) => (
-              <th key={title} scope="col" style={i === 0 ? { ...head, ...first } : head}>
+              <th key={i} scope="col" style={i === 0 ? { ...head, ...first } : head}>
                 {title}
               </th>
             ))}

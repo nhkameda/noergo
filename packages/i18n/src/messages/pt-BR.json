@@ -658,7 +658,7 @@
         "unnamed": "cliente sem nome",
         "none": "Nenhum agente foi conectado ainda."
       },
-      "note": "De cada conta, o noergo guarda a primeira vez que ela chegou a cada passo e o último dia em que abriu o app, em dias UTC. Nada mais sobre o que as pessoas fazem é registrado, e contas bloqueadas ou apagadas ficam fora de todos os números. \"Voltaram outro dia\" conta só quem abriu o app, então quem usa o noergo apenas por um agente aparece a menos."
+      "note": "Para estes números, cada conta guarda a primeira vez que chegou a cada passo e o último dia em que abriu o app, em dias UTC, e nada além disso. Contas bloqueadas ou apagadas ficam fora de todos os números. \"Voltaram outro dia\" conta só quem abriu o app, então quem usa o noergo apenas por um agente aparece a menos."
     }
   }
 }
