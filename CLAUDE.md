@@ -112,6 +112,11 @@ you can derive; these you cannot. Break one only with a reason written in the co
   sent from the sign-in page straight back into the workspace. A store told is gone: it
   writes nothing to IndexedDB again (a late 401, a timer, an editor saving as the page
   hides). A shared page neither posts nor listens.
+- Restoring an earlier version (`EarlierVersions.tsx`) is an edit in the body editor,
+  never a write path of its own: `BodyControl.replaceAll` puts the text in with
+  `insertText` (so ⌘Z there undoes it; setting `value` wipes the undo stack) and BodySync
+  saves it. The title and tags go after the body, in one op: before it, a whole body would
+  meet the version they moved and come back a conflict.
 
 ## Sign-in (apps/web/src/auth.ts, packages/core/src/identity.ts)
 - Auth.js does the OAuth dance only. It has no adapter and no tables. Accounts, links and the
@@ -224,6 +229,9 @@ you can derive; these you cannot. Break one only with a reason written in the co
   their own `user` actor in the owner's workspace. A blocked owner's links close.
 - The store of a shared page never opens IndexedDB: `boot()` deletes every other person's
   cache, which would wipe the visitor's own workspace.
+- Earlier versions (`revisions.ts`) are old texts: nothing under `/api/shared` reaches
+  them and a shared page's drawer never asks (`e2e/versions.spec.ts`). Only the owner
+  reads them, at `/api/notes/[id]/revisions`, from their own workspace.
 
 ## Administration (apps/web/src/app/[locale]/admin, packages/core/src/admin.ts)
 - noergo has no plans and no payments. What an account may do is decided by the
