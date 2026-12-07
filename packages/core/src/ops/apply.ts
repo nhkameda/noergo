@@ -209,7 +209,58 @@ async function maybeRevision(tx: Tx, ctx: OpCtx, note: Note): Promise<void> {
 
 // ───────────────────────────── body edits
 
-const dmp = new diff_match_patch();
+/**
+ * How long one body patch may spend looking for hunks that are not where they say. A patch
+ * made against the current body has none to look for. One made against an older version
+ * (an agent wrote meanwhile) has a few, found in well under a millisecond. A search costs
+ * time in proportion to the body, so thousands of misplaced hunks would hold the event loop
+ * and the workspace lock for seconds. Past this budget the op is a conflict, and the editor
+ * merges on its own side, as with any conflict.
+ */
+const PATCH_SEARCH_MS = 5;
+
+class OutOfTime extends Error {}
+
+class BodyPatcher extends diff_match_patch {
+  private deadline = 0;
+
+  constructor() {
+    super();
+    // With a time limit, diff_main first tries a shortcut (half match) that no deadline
+    // bounds and that is quadratic on repetitive text. 0 turns it off; the deadline that
+    // diff_main is given below bounds the diff instead.
+    this.Diff_Timeout = 0;
+  }
+
+  apply(...args: Parameters<BodyPatcher['patch_apply']>): [string, boolean[]] {
+    this.deadline = Date.now() + PATCH_SEARCH_MS;
+    return this.patch_apply(...args);
+  }
+
+  // patch_apply asks where each hunk is. Only one that is not where it says is searched for.
+  override match_main(text: string, pattern: string, loc: number): number {
+    const at = Math.max(0, Math.min(loc, text.length));
+    if (text.substring(at, at + pattern.length) === pattern) return at;
+    this.spend();
+    return super.match_main(text, pattern, loc);
+  }
+
+  // patch_apply diffs a hunk with the text it was found at when they differ. The diff's own
+  // recursion passes its deadline along.
+  override diff_main(text1: string, text2: string, checklines?: boolean, deadline?: number) {
+    if (deadline === undefined) {
+      this.spend();
+      deadline = this.deadline;
+    }
+    return super.diff_main(text1, text2, checklines, deadline);
+  }
+
+  private spend(): void {
+    if (Date.now() > this.deadline) throw new OutOfTime();
+  }
+}
+
+const dmp = new BodyPatcher();
 
 function nextBody(op: Extract<Op, { type: 'note.update' }>, note: Note): string | undefined {
   const modes = [op.body !== undefined, op.bodyPatch !== undefined, op.appendText !== undefined, op.replaceText !== undefined].filter(Boolean).length;
@@ -227,7 +278,13 @@ function nextBody(op: Extract<Op, { type: 'note.update' }>, note: Note): string 
     } catch {
       throw new DomainError('invalid', 'bodyPatch is not a valid patch');
     }
-    const [text, ok] = dmp.patch_apply(patches, note.body);
+    let text, ok;
+    try {
+      [text, ok] = dmp.apply(patches, note.body);
+    } catch (e) {
+      if (e instanceof OutOfTime) throw conflict(note);
+      throw e;
+    }
     if (ok.some((applied) => !applied)) throw conflict(note);
     return text;
   }
