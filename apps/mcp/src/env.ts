@@ -1,5 +1,5 @@
 import { hkdfSync } from 'node:crypto';
-import { envSettings } from '@noergo/core';
+import { envSettings, legalUrls } from '@noergo/core';
 
 /** The public URL of this instance (the OAuth issuer), without a trailing slash. */
 export const PUBLIC_URL = (process.env.NOERGO_PUBLIC_URL ?? 'http://localhost:3041').replace(/\/+$/, '');
@@ -10,6 +10,9 @@ export const MCP_RESOURCE = `${PUBLIC_URL}/mcp`;
 
 // A typo in SIGNUP or MCP_ACCESS stops the server instead of opening the instance.
 envSettings();
+
+/** The instance's privacy notice and terms, announced in the OAuth metadata when set. */
+export const LEGAL = legalUrls();
 
 export const PORT = Number(process.env.MCP_PORT ?? 3042);
 export const HOST = process.env.MCP_HOST ?? '127.0.0.1';

@@ -3,6 +3,7 @@ import { between, comparePositioned, isPosition, nBetween } from '../src/positio
 import { opSchema } from '../src/ops/schema';
 import { LIMITS } from '../src/limits';
 import { parseWikilinks, renameInBody } from '../src/ops/wikilinks';
+import { legalUrls } from '../src/settings';
 
 describe('position', () => {
   it('orders keys bytewise, like the database collation', () => {
@@ -89,5 +90,25 @@ describe('wikilinks', () => {
   it('renames links but keeps aliases and code', () => {
     const body = '[[Plano]] [[plano|alias]] [[Planos]] `[[Plano]]`';
     expect(renameInBody(body, 'Plano', 'Roteiro')).toBe('[[Roteiro]] [[Roteiro|alias]] [[Planos]] `[[Plano]]`');
+  });
+});
+
+describe('legal URLs of an instance', () => {
+  it('are absent until the operator sets them', () => {
+    expect(legalUrls({})).toEqual({ privacy: null, terms: null });
+    expect(legalUrls({ NOERGO_PRIVACY_URL: '  ', NOERGO_TERMS_URL: '' })).toEqual({ privacy: null, terms: null });
+  });
+
+  it('are read as given', () => {
+    expect(legalUrls({ NOERGO_PRIVACY_URL: 'https://notes.example.com/privacy', NOERGO_TERMS_URL: ' https://notes.example.com/terms ' })).toEqual({
+      privacy: 'https://notes.example.com/privacy',
+      terms: 'https://notes.example.com/terms',
+    });
+  });
+
+  it('refuse anything that is not an http(s) URL, since the value becomes a link', () => {
+    expect(() => legalUrls({ NOERGO_PRIVACY_URL: 'javascript:alert(1)' })).toThrow(/NOERGO_PRIVACY_URL/);
+    expect(() => legalUrls({ NOERGO_TERMS_URL: '/terms' })).toThrow(/NOERGO_TERMS_URL/);
+    expect(() => legalUrls({ NOERGO_TERMS_URL: 'data:text/html,hi' })).toThrow(/NOERGO_TERMS_URL/);
   });
 });

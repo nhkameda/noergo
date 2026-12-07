@@ -58,6 +58,29 @@ export function envSettings(env: NodeJS.ProcessEnv = process.env): EnvSettings {
   return { signup, allowlist: env.SIGNUP_ALLOWLIST === undefined ? undefined : list(env.SIGNUP_ALLOWLIST), agents };
 }
 
+/** Where this instance publishes its privacy notice and its terms, when it does. */
+export interface LegalUrls {
+  privacy: string | null;
+  terms: string | null;
+}
+
+/**
+ * NOERGO_PRIVACY_URL and NOERGO_TERMS_URL. noergo ships neither page: whoever runs an
+ * instance writes its own. The sign-in and consent pages link to them, and the agents'
+ * OAuth metadata announces them (directories of connectors ask for both). Read at boot too:
+ * a value that is not an http(s) URL stops the process instead of becoming a link.
+ */
+export function legalUrls(env: NodeJS.ProcessEnv = process.env): LegalUrls {
+  const read = (name: 'NOERGO_PRIVACY_URL' | 'NOERGO_TERMS_URL'): string | null => {
+    const value = env[name]?.trim();
+    if (!value) return null;
+    const url = URL.parse(value);
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) throw new Error(`${name} must be an http(s) URL, not "${value}"`);
+    return url.href;
+  };
+  return { privacy: read('NOERGO_PRIVACY_URL'), terms: read('NOERGO_TERMS_URL') };
+}
+
 /**
  * The settings in force: what an administrator saved, else the environment, else the
  * default. Unset, an instance is closed to sign-ups (only the administrators get in): one

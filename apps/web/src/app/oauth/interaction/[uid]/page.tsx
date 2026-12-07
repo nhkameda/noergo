@@ -1,4 +1,4 @@
-import { agentAccessAllowed } from '@noergo/core';
+import { agentAccessAllowed, legalUrls } from '@noergo/core';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -25,6 +25,7 @@ export default async function ConsentPage({ params }: { params: Promise<{ uid: s
   const locale = await consentLocale();
   setRequestLocale(locale);
   const t = await getTranslations('consent');
+  const tFooter = await getTranslations('footer');
   const here = `/oauth/interaction/${uid}`;
 
   const session = await auth();
@@ -70,6 +71,7 @@ export default async function ConsentPage({ params }: { params: Promise<{ uid: s
           <p className="nr-lead" style={{ fontSize: '0.875rem' }}>
             {t('later')}
           </p>
+          <LegalLinks privacy={tFooter('privacy')} terms={tFooter('terms')} />
         </>
       ) : (
         <>
@@ -82,6 +84,26 @@ export default async function ConsentPage({ params }: { params: Promise<{ uid: s
         </>
       )}
     </Shell>
+  );
+}
+
+/** The instance's privacy notice and terms, for whoever is about to let an agent in. */
+function LegalLinks({ privacy, terms }: { privacy: string; terms: string }) {
+  const legal = legalUrls();
+  if (!legal.privacy && !legal.terms) return null;
+  return (
+    <p style={{ display: 'flex', gap: '1rem', fontSize: '0.875rem' }}>
+      {legal.privacy && (
+        <a href={legal.privacy} style={{ color: 'var(--nr-primary)' }}>
+          {privacy}
+        </a>
+      )}
+      {legal.terms && (
+        <a href={legal.terms} style={{ color: 'var(--nr-primary)' }}>
+          {terms}
+        </a>
+      )}
+    </p>
   );
 }
 

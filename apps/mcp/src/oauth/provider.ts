@@ -1,7 +1,7 @@
 import { createPrivateKey, randomBytes } from 'node:crypto';
 import { getDb, isUuid } from '@noergo/core/db';
 import Provider, { errors, type Configuration } from 'oidc-provider';
-import { CIMD_HOSTS, derivedKey, MCP_RESOURCE, PUBLIC_URL } from '../env';
+import { CIMD_HOSTS, derivedKey, LEGAL, MCP_RESOURCE, PUBLIC_URL } from '../env';
 import { KyselyAdapter } from './adapter';
 
 export const SCOPES = ['notes:read', 'notes:write'] as const;
@@ -68,6 +68,13 @@ export function createProvider(): Provider {
       credential: '/oauth/credential',
     },
     interactions: { url: (_ctx, interaction) => `/oauth/interaction/${interaction.uid}` },
+    // What a directory of connectors reads to tell people whose server this is: how to connect,
+    // and the instance's own privacy notice and terms when it publishes them.
+    discovery: {
+      service_documentation: `${PUBLIC_URL}/agents`,
+      ...(LEGAL.privacy ? { op_policy_uri: LEGAL.privacy } : {}),
+      ...(LEGAL.terms ? { op_tos_uri: LEGAL.terms } : {}),
+    },
     // Every authorization shows the consent page, which checks the person signed in to
     // noergo right now: an old grant never approves on its own. Only the grant the consent
     // page just created (this interaction's result) is loaded, or the resume asks again.

@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+  The social card (Open Graph), 1200 × 630, one per language.
+
+  Serve the repository root and photograph this page at exactly 1200 × 630:
+    python3 -m http.server 5190 --bind 127.0.0.1
+    http://localhost:5190/brand/social/og.html?l=en      (also l=pt-BR and l=zh-CN)
+  The PNGs live in apps/web/public/og/. Change the text here, then photograph again.
+
+  The purple of the last idea is the agents' colour: it marks what an agent wrote.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>noergo social card</title>
+<style>
+  @font-face { font-family: Onest; src: url('../../packages/ui/src/fonts/onest-var.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Figtree; src: url('../../packages/ui/src/fonts/figtree-var.woff2') format('woff2'); font-weight: 300 900; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #f7f5ef; color: #142b45; font-family: Figtree, sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
+  .copy { position: absolute; left: 72px; top: 56px; width: 610px; }
+  .logo { width: 214px; height: auto; display: block; }
+  h1 { font-family: Onest, sans-serif; font-weight: 800; font-size: 68px; line-height: 1.07; letter-spacing: -0.04em; margin-top: 44px; }
+  html[lang="zh-CN"] h1 { font-size: 70px; letter-spacing: -0.01em; line-height: 1.16; font-family: Onest, 'PingFang SC', 'Noto Sans SC', sans-serif; }
+  html[lang="zh-CN"] body { font-family: Figtree, 'PingFang SC', 'Noto Sans SC', sans-serif; }
+  .mark { color: #2454e6; position: relative; white-space: nowrap; display: inline-block; }
+  .mark svg { position: absolute; left: 0; bottom: -12px; width: 100%; height: 16px; fill: none; stroke: #ffd238; stroke-width: 11; stroke-linecap: round; }
+  .sub { font-size: 26px; line-height: 1.36; color: #62655e; margin-top: 34px; max-width: 540px; }
+  .foot { position: absolute; left: 72px; bottom: 50px; font-size: 22px; font-weight: 600; display: flex; gap: 14px; align-items: center; }
+  .foot i { width: 6px; height: 6px; border-radius: 50%; background: #142b45; display: inline-block; }
+  .foot span:last-child { color: #62655e; font-weight: 500; }
+
+  .map { position: absolute; left: 704px; top: 0; width: 496px; height: 630px; }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #142b45; stroke-width: 2; opacity: .7; }
+  .idea { position: absolute; padding: 17px 22px; border-radius: 14px; font-weight: 700; font-size: 21px; line-height: 1.22; box-shadow: 0 8px 16px rgb(32 35 31 / .08); }
+  .idea small { display: block; font-weight: 500; font-size: 15px; margin-top: 5px; opacity: .85; }
+  .root { left: 34px; top: 252px; width: 196px; background: #fffefb; border: 2px solid #142b45; box-shadow: none; font-family: Onest, sans-serif; font-size: 25px; font-weight: 750; letter-spacing: -0.03em; }
+  html[lang="zh-CN"] .root { font-family: Onest, 'PingFang SC', sans-serif; letter-spacing: 0; }
+  .a { left: 262px; top: 78px; width: 192px; background: #ffd238; transform: rotate(-3deg); }
+  .b { left: 284px; top: 262px; width: 176px; background: #b9e47c; transform: rotate(2deg); }
+  .c { left: 240px; top: 430px; width: 216px; background: #fffefb; border: 2px solid #7b5cfa; box-shadow: 0 0 0 7px #e3e2fe; }
+  .pill { position: absolute; right: 40px; top: 546px; display: flex; gap: 9px; align-items: center; background: #7b5cfa; color: #fff; font-size: 16px; font-weight: 650; padding: 7px 15px 7px 8px; border-radius: 999px; }
+  .pill b { width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #603cc0; display: grid; place-items: center; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <img class="logo" src="../svg/noergo-horizontal.svg" alt="noergo">
+    <h1 id="h1"></h1>
+    <p class="sub" id="sub"></p>
+  </div>
+  <div class="foot"><span>noergo.com</span><i></i><span id="foot"></span></div>
+  <div class="map" aria-hidden="true">
+    <svg viewBox="0 0 496 630"><path d="M230 290C250 290 240 130 268 126M230 300C250 300 262 300 290 300M230 312C250 312 222 470 246 474"/></svg>
+    <div class="idea root" id="root"></div>
+    <div class="idea a" id="a"></div>
+    <div class="idea b" id="b"></div>
+    <div class="idea c" id="c"></div>
+    <div class="pill"><b>C</b><span id="pill"></span></div>
+  </div>
+<script>
+  const T = {
+    en: {
+      h1: ['The whiteboard<br>for your AI ', 'agents', '.'],
+      sub: 'Columns, cards and mind maps, written live by ChatGPT, Claude or Grok.',
+      foot: 'Open source, free to use',
+      root: 'Trip along<br>the coast', a: ['Paraty', 'three days'], b: ['Go by car?', ''], c: ['Ubatuba', 'the northern beaches'], pill: 'Claude is writing',
+    },
+    'pt-BR': {
+      h1: ['O quadro branco<br>dos seus ', 'agentes', '<br>de IA.'],
+      sub: 'Colunas, cards e mapas mentais, escritos ao vivo pelo ChatGPT, Claude ou Grok.',
+      foot: 'Código aberto, grátis para usar',
+      root: 'Viagem<br>pelo litoral', a: ['Paraty', 'três dias'], b: ['Ir de carro?', ''], c: ['Ubatuba', 'as praias do norte'], pill: 'Claude está escrevendo',
+    },
+    'zh-CN': {
+      h1: ['你的 AI ', '智能体', '<br>的白板。'],
+      sub: '看板、卡片和思维导图，由 ChatGPT、Claude 或 Grok 实时写下。',
+      foot: '开源，免费使用',
+      root: '沿海岸线<br>旅行', a: ['帕拉蒂', '三天'], b: ['开车去？', ''], c: ['乌巴图巴', '北边的海滩'], pill: 'Claude 正在书写',
+    },
+  };
+  const l = new URLSearchParams(location.search).get('l') || 'en';
+  const t = T[l] || T.en;
+  document.documentElement.lang = l;
+  document.getElementById('h1').innerHTML = `${t.h1[0]}<span class="mark">${t.h1[1]}<svg viewBox="0 0 250 16" preserveAspectRatio="none"><path d="M4 10Q117 0 245 8"/></svg></span>${t.h1[2]}`;
+  document.getElementById('sub').textContent = t.sub;
+  document.getElementById('foot').textContent = t.foot;
+  document.getElementById('root').innerHTML = t.root;
+  for (const k of ['a', 'b', 'c']) document.getElementById(k).innerHTML = t[k][0] + (t[k][1] ? `<small>${t[k][1]}</small>` : '');
+  document.getElementById('pill').textContent = t.pill;
+</script>
+</body>
+</html>

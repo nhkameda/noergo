@@ -5,15 +5,23 @@ import { auth } from '@/auth';
 import { Workspace } from '@/components/workspace/Workspace';
 import { getPathname } from '@/i18n/navigation';
 import { SOURCE_URL } from '@/lib/env';
+import { social } from '@/lib/metadata';
 import { linkOf } from '@/lib/shared';
 
 type Params = Promise<{ locale: string; token: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const { locale, token } = await params;
+  const { locale, token } = (await params) as { locale: Locale; token: string };
   const t = await getTranslations({ locale, namespace: 'app.shared' });
+  const tMeta = await getTranslations({ locale, namespace: 'meta' });
   const link = await linkOf(token);
-  return { title: link ? t('pageTitle', { title: link.title }) : t('unavailable'), robots: { index: false, follow: false } };
+  return {
+    title: link ? t('pageTitle', { title: link.title }) : t('unavailable'),
+    robots: { index: false, follow: false },
+    // The card of a pasted link says only that something was shared: the title stays with
+    // whoever opens it, not with every chat that shows a preview.
+    ...social(locale, { title: t('ogTitle'), description: t('ogDescription'), alt: tMeta('ogAlt') }),
+  };
 }
 
 /**

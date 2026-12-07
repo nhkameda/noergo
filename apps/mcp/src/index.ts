@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { endConnectionOfGrant, LIMITS, rateLimit, recordSecurityEvent } from '@noergo/core';
 import { getDb, sql } from '@noergo/core/db';
-import { HOST, MCP_RESOURCE, PORT, PUBLIC_ORIGIN, PUBLIC_URL } from './env';
+import { HOST, LEGAL, MCP_RESOURCE, PORT, PUBLIC_ORIGIN, PUBLIC_URL } from './env';
 import { clientIp, header, json, readBody } from './http';
 import { accessAllowed, principalFromBearer } from './mcp/auth';
 import { INSTRUCTIONS, registerTools } from './mcp/tools';
@@ -92,6 +92,8 @@ function protectedResource(res: ServerResponse): void {
       bearer_methods_supported: ['header'],
       resource_name: 'noergo',
       resource_documentation: `${PUBLIC_URL}/agents`,
+      ...(LEGAL.privacy ? { resource_policy_uri: LEGAL.privacy } : {}),
+      ...(LEGAL.terms ? { resource_tos_uri: LEGAL.terms } : {}),
     },
     { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=3600' },
   );

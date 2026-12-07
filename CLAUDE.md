@@ -150,6 +150,8 @@ you can derive; these you cannot. Break one only with a reason written in the co
   the client's on (docker/Caddyfile does).
 - A shared thought travels under a stand-in board whose id is the thought's own, with its
   title: never the real board's id or name. Its lanes carry that boardId.
+- The card a pasted shared link becomes (Open Graph) is generic and never carries the title
+  of what the link opens: a chat that shows a preview would show it to everyone there.
 - View links need no account. Edit links write only for a signed-in, unblocked person, as
   their own `user` actor in the owner's workspace. A blocked owner's links close.
 - The store of a shared page never opens IndexedDB: `boot()` deletes every other person's
