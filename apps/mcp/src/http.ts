@@ -6,13 +6,14 @@ export function json(res: ServerResponse, status: number, body: unknown, headers
 
 /**
  * The client's address as the reverse proxy saw it. mcp listens only behind the proxy
- * (loopback or the compose network), which sets X-Real-IP (Nginx) or X-Forwarded-For (Caddy).
+ * (loopback or the compose network), which must set X-Real-IP itself, never pass on the
+ * client's (docker/Caddyfile does). Without it, the address of the connection: the proxy's,
+ * so every client counts as one. Never X-Forwarded-For: its first entry is whatever the
+ * client sent, and the limits of DCR and OAuth count by this.
  */
 export function clientIp(req: IncomingMessage): string | null {
   const real = req.headers['x-real-ip'];
-  if (typeof real === 'string' && real) return real.trim();
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd) return fwd.split(',')[0]!.trim();
+  if (typeof real === 'string' && real.trim()) return real.trim();
   return req.socket.remoteAddress ?? null;
 }
 

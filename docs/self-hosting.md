@@ -53,6 +53,11 @@ Leave out `--profile caddy` and route, on one host name:
 - everything else → `127.0.0.1:3041` (web), **without response buffering** (the live
   stream is Server-Sent Events) and with a read timeout of at least one hour.
 
+On both, set `X-Real-IP` to the client's address, replacing any value the client sent
+(Nginx: `proxy_set_header X-Real-IP $remote_addr;`). The limits for people without an
+account, on shared links and on agent sign-up, count by it; `X-Forwarded-For` is not read.
+Without `X-Real-IP`, everyone counts as one visitor.
+
 `docker/Caddyfile` is the reference. Redirect `www.` to the bare host at the proxy.
 
 ## Updates
