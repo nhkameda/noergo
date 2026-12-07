@@ -6,7 +6,7 @@ import { getDb, sql } from '@noergo/core/db';
 import { HOST, LEGAL, MCP_RESOURCE, PORT, PUBLIC_ORIGIN, PUBLIC_URL } from './env';
 import { clientIp, header, json, readBody } from './http';
 import { accessAllowed, principalFromBearer } from './mcp/auth';
-import { INSTRUCTIONS, registerTools } from './mcp/tools';
+import { INSTRUCTIONS, registerTools, serverInfo } from './mcp/tools';
 import { interactionBridge } from './oauth/interaction';
 import { createProvider, SCOPES } from './oauth/provider';
 
@@ -145,7 +145,7 @@ async function mcp(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   // Stateless: one server per request. ChatGPT does not echo Mcp-Session-Id, and nothing
   // here needs a session; who is calling comes from the bearer on every request.
-  const server = new McpServer({ name: 'noergo', title: 'noergo', version: VERSION, websiteUrl: PUBLIC_URL }, { instructions: INSTRUCTIONS, capabilities: { tools: {} } });
+  const server = new McpServer(serverInfo(VERSION), { instructions: INSTRUCTIONS, capabilities: { tools: {} } });
   registerTools(server, { principal, allowed: await accessAllowed(principal.userId) });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {

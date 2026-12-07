@@ -35,6 +35,12 @@ can use a personal token as the `authorization` of that tool.
   ends the whole connection. Scopes: `notes:read`, `notes:write`.
 - **Calls.** Stateless: no session id, every POST carries its token. 120 calls per minute
   per connection. A browser `Origin` other than the site's is refused.
+- **Read-only.** A write through a read-only connection or token is refused with
+  `read_only_connection`, and the message tells the agent what the person does to allow it
+  (connect again without "Read only", or create another token).
+- **Listing.** The server names itself with icons the web app serves
+  (`/apple-touch-icon.png`, `/favicon.svg`). `server.json` at the root of the repository
+  is noergo.com's entry in the MCP Registry; an instance of your own does not need it.
 
 ## Tools
 

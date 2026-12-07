@@ -33,6 +33,21 @@ import { levelFolds, thoughtTree, type LaneTree } from '@noergo/core/tree';
 import { z } from 'zod';
 import { PUBLIC_URL } from '../env';
 
+/**
+ * What a client shows of this server. The icons are files the web app serves on every
+ * instance; PNG first, since every client that draws an icon reads PNG.
+ */
+export const serverInfo = (version: string) => ({
+  name: 'noergo',
+  title: 'noergo',
+  version,
+  websiteUrl: PUBLIC_URL,
+  icons: [
+    { src: `${PUBLIC_URL}/apple-touch-icon.png`, mimeType: 'image/png', sizes: ['180x180'] },
+    { src: `${PUBLIC_URL}/favicon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] },
+  ],
+});
+
 export interface ToolContext {
   principal: AgentPrincipal;
   /** False while the account may not use agents (settings.agents is granted and it is not enabled). */
@@ -148,10 +163,21 @@ async function run(ctx: ToolContext, name: string, fn: () => Promise<CallToolRes
   try {
     return await fn();
   } catch (e) {
-    if (isDomainError(e)) return failure(e.code, e.message);
+    if (isDomainError(e)) return failure(e.code, e.code === 'read_only_connection' ? readOnlyHelp(ctx.principal) : e.message);
     console.error(`[mcp] ${name}: ${(e as Error)?.stack ?? String(e)}`);
     return failure('internal', 'something went wrong on the server');
   }
+}
+
+/**
+ * A refused write says what the person does to allow it: an agent that only hears "read-only"
+ * tries again or gives up, and the person never learns the choice was theirs.
+ */
+function readOnlyHelp(p: AgentPrincipal): string {
+  const page = `${PUBLIC_URL}/agents`;
+  return p.kind === 'token'
+    ? `This personal token is read-only, so nothing was changed. To let you write, the person creates a token without "Read only" at ${page}.`
+    : `This connection is read-only: the person chose "Read only" when they connected you, so nothing was changed. To let you write, they disconnect you at ${page} and connect you again without that choice.`;
 }
 
 const execCtx = (p: AgentPrincipal) => ({ workspaceId: p.workspaceId, actorId: p.actorId, actorKind: p.kind, readOnly: p.readOnly });
