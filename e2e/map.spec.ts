@@ -346,6 +346,34 @@ test('an idea made by hand and joined to its parent by a line hangs from it, whi
   await expect(card(page, 'Coast').getByRole('button', { name: /3/ })).toBeVisible();
 });
 
+test('a note link written by hand that does not decode shows as text: in the note, the glance and the panel', async ({ page }) => {
+  await signIn(page, freshUser('uri'));
+  await card(page, 'Quick capture').click();
+  const drawer = page.getByRole('dialog', { name: 'Quick capture' });
+  await drawer.getByRole('button', { name: 'Write' }).click();
+  await drawer.getByRole('textbox', { name: 'Note' }).fill('Before [read me](#nr-note=%E0) and [this one](#nr-note=%zz), then [[Welcome to noergo]].');
+  await drawer.getByRole('button', { name: 'Read' }).click();
+  const shown = drawer.locator('.w-body__preview');
+  await expect(shown).toContainText('Before read me and this one, then Welcome to noergo.');
+  // Only the wikilink is one.
+  await expect(shown.locator('.w-wikilink')).toHaveText(['Welcome to noergo']);
+  await page.keyboard.press('Escape');
+  await settled(page);
+
+  // Opened again, the note starts on its text.
+  await page.reload();
+  await card(page, 'Quick capture').click();
+  await expect(drawer.locator('.w-body__preview')).toContainText('Before read me and this one');
+  await page.keyboard.press('Escape');
+
+  // On the map: the glance under the mouse, then the panel.
+  await openInboxMap(page);
+  await node(page, 'Quick capture').hover();
+  await expect(page.locator('.w-map__peek')).toContainText('Before read me and this one');
+  await node(page, 'Quick capture').click();
+  await expect(page.getByRole('complementary', { name: 'The selection' })).toContainText('Before read me and this one');
+});
+
 test('deleting from the map goes to the trash and undoes', async ({ page }) => {
   await signIn(page, freshUser('dora'));
   await openInboxMap(page);

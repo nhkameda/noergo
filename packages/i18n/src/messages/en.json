@@ -229,7 +229,8 @@
       "addBelowHint": "New idea below… (Enter adds it)",
       "updated": "Updated {when}",
       "deleteNote": "Delete note",
-      "image": "Image: {alt}"
+      "image": "Image: {alt}",
+      "unreadable": "This text could not be shown."
     },
     "a11y": {
       "keyboardHelp": "Enter opens the note. Arrow keys move between notes; Alt with an arrow moves the note itself. ⌘/Ctrl + . folds or shows the ideas below it.",

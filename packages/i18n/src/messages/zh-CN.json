@@ -229,7 +229,8 @@
       "addBelowHint": "新的下级点子…（回车添加）",
       "updated": "更新于{when}",
       "deleteNote": "删除笔记",
-      "image": "图片：{alt}"
+      "image": "图片：{alt}",
+      "unreadable": "这段文字无法显示。"
     },
     "a11y": {
       "keyboardHelp": "按 Enter 打开笔记。方向键在笔记之间移动；按住 Alt 再按方向键可移动笔记本身。按 ⌘/Ctrl + . 折叠或展开下级点子。",
