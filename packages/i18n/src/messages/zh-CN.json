@@ -277,6 +277,7 @@
       "mapFreed": "你手动摆放了一个点子，这张图现在是自由布局。“整理”可以重新排布。",
       "readOnly": "这个链接只能查看。",
       "offlineCopy": "离线时对“{title}”的修改无法与之后的改动合并。你的文字已保存到新笔记“{copy}”。",
+      "offlineTooOldCopy": "一个多月前离线时对“{title}”的修改没有发送。你的文字已保存到新笔记“{copy}”。",
       "offlineTooOld": "有 {count} 项一个多月前离线时做的更改无法发送。"
     },
     "map": {

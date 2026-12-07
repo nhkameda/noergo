@@ -209,7 +209,8 @@ describe('the age of a queued op', () => {
     expect(copy.position > server.notes.get(NOTE)!.position && copy.position < 'a3').toBe(true);
     const notices = c.getState().notices.map((n) => [n.key, n.values]);
     expect(notices).toEqual([
-      ['offlineCopy', { title: 'First', copy: 'First (offline copy)' }],
+      // Its own words: nothing was merged, the edit was only too old to send.
+      ['offlineTooOldCopy', { title: 'First', copy: 'First (offline copy)' }],
       ['offlineTooOld', { count: 2 }],
     ]);
   });

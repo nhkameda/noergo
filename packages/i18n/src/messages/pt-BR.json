@@ -277,6 +277,7 @@
       "mapFreed": "Você posicionou uma ideia à mão, então este mapa ficou livre. Organizar arruma de novo.",
       "readOnly": "Este link só deixa ver.",
       "offlineCopy": "Uma edição de “{title}” feita sem conexão não pôde ser juntada ao que mudou depois. Seu texto ficou guardado numa nota nova, “{copy}”.",
+      "offlineTooOldCopy": "Uma edição de “{title}” feita sem conexão há mais de um mês não foi enviada. Seu texto ficou guardado numa nota nova, “{copy}”.",
       "offlineTooOld": "{count, plural, one {# mudança feita} other {# mudanças feitas}} sem conexão há mais de um mês não {count, plural, one {pôde ser enviada} other {puderam ser enviadas}}."
     },
     "map": {

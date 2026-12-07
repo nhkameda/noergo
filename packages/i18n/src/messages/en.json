@@ -277,6 +277,7 @@
       "mapFreed": "You placed an idea by hand, so this map is free now. Organise lays it out again.",
       "readOnly": "This link only lets you look.",
       "offlineCopy": "An edit to “{title}” made offline could not be merged with what changed since. Your text was kept in a new note, “{copy}”.",
+      "offlineTooOldCopy": "An edit to “{title}” made offline more than a month ago was not sent. Your text was kept in a new note, “{copy}”.",
       "offlineTooOld": "{count, plural, one {# change} other {# changes}} made offline more than a month ago could not be sent."
     },
     "map": {

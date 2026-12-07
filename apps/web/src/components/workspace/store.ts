@@ -85,7 +85,7 @@ const DAY = 86_400_000;
 const SEND_WITHIN_MS = (LIMITS.receiptDays - 1) * DAY;
 
 /** Notices that say where someone's text went: two sentences, read once, so they stay longer. */
-const SLOW_READS = new Set<string>(['offlineCopy', 'offlineTooOld']);
+const SLOW_READS = new Set<string>(['offlineCopy', 'offlineTooOldCopy', 'offlineTooOld']);
 
 const jitter = (ms: number) => ms / 2 + Math.random() * (ms / 2);
 
@@ -764,7 +764,11 @@ export class WorkspaceStore {
     this.pending = this.pending.filter((p) => !gone.has(p.opId));
     for (const opId of gone) this.sent.delete(opId);
     const edits = old.filter(isBodyEdit);
-    const unplaced = this.keepCopies(edits.map((p) => ({ noteId: p.op.id, body: p.local.body, title: shown.notes.get(p.op.id)?.title })));
+    // No merge was tried: the notice says the edit was too old to send.
+    const unplaced = this.keepCopies(
+      edits.map((p) => ({ noteId: p.op.id, body: p.local.body, title: shown.notes.get(p.op.id)?.title })),
+      'offlineTooOldCopy',
+    );
     const dropped = old.length - edits.filter((p) => !unplaced.has(p.op.id)).length;
     if (dropped) this.notify({ tone: 'error', key: 'offlineTooOld', values: { count: dropped } });
     this.recompute();
@@ -774,10 +778,11 @@ export class WorkspaceStore {
   /**
    * Keeps text that could not go into its note in a new note: right after it in its
    * thought, or where capture writes when it is gone. One per note, of its newest text (an
-   * edit's text holds the earlier ones'), and a notice naming both. Returns the notes it
-   * could not keep: an empty text, or a workspace without a thought.
+   * edit's text holds the earlier ones'), and a notice naming both: `notice` says why
+   * (offlineCopy: it could not be merged; offlineTooOldCopy: it was too old to send).
+   * Returns the notes it could not keep: an empty text, or a workspace without a thought.
    */
-  private keepCopies(orphans: readonly Orphan[]): Set<string> {
+  private keepCopies(orphans: readonly Orphan[], notice: 'offlineCopy' | 'offlineTooOldCopy' = 'offlineCopy'): Set<string> {
     const unplaced = new Set<string>();
     for (const o of new Map(orphans.map((x) => [x.noteId, x])).values()) {
       const data = this.confirmed && withPending(this.confirmed, this.pending);
@@ -793,7 +798,7 @@ export class WorkspaceStore {
       const title = (o.title ?? data.notes.get(o.noteId)?.title ?? '').trim() || firstLine(o.body);
       const copy = this.copyTitle(title);
       this.dispatch({ type: 'note.create', id: newId(), laneId: lane.id, title: copy, body: o.body, place: { position } });
-      this.notify({ tone: 'error', key: 'offlineCopy', values: { title, copy } });
+      this.notify({ tone: 'error', key: notice, values: { title, copy } });
     }
     return unplaced;
   }
