@@ -111,6 +111,10 @@ test('an agent finds the server, connects over OAuth, writes on the board, refre
   expect(prm).toMatchObject({ resource: RESOURCE, authorization_servers: [BASE] });
   const as = await (await agent.get('/.well-known/oauth-authorization-server')).json();
   expect(as).toMatchObject({ issuer: BASE, registration_endpoint: `${BASE}/oauth/register`, token_endpoint: `${BASE}/oauth/token`, code_challenge_methods_supported: ['S256'] });
+  // Claude identifies itself by a metadata document only when the server says it takes one
+  // and accepts a public client; without either it registers dynamically instead.
+  expect(as.client_id_metadata_document_supported).toBe(true);
+  expect(as.token_endpoint_auth_methods_supported).toContain('none');
 
   const { tokens, refresh } = await connectAgent(page, agent, 'E2E Agent');
   expect(tokens.scope.split(' ').sort()).toEqual(['notes:read', 'notes:write']);

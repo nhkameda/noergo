@@ -63,7 +63,9 @@ describe.skipIf(!testDb)('OAuth clients identified by a metadata document', () =
   });
 
   it('a client whose only method is one this server does not accept is still refused', async () => {
-    await expect(provider.Client.find('https://chatgpt.com/oauth/signed-only.json')).rejects.toMatchObject({ error: 'invalid_client_metadata' });
+    // oidc-provider 9.15 answers a metadata document it cannot accept with invalid_client
+    // (and no redirect back to the client), where it used to say invalid_client_metadata.
+    await expect(provider.Client.find('https://chatgpt.com/oauth/signed-only.json')).rejects.toMatchObject({ error: 'invalid_client' });
   });
 
   it('a document with only the singular method keeps working', async () => {

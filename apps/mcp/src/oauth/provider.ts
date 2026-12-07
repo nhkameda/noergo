@@ -107,7 +107,7 @@ export function createProvider(): Provider {
       },
       clientIdMetadataDocument: {
         enabled: true,
-        ack: 'draft-02',
+        ack: 'draft-03',
         allowFetch: async (_ctx, clientId) => CIMD_HOSTS.has(new URL(clientId).hostname.toLowerCase()),
       },
       // ChatGPT's metadata document prefers private_key_jwt and also lists `none` in
