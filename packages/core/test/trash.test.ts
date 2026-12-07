@@ -1,12 +1,15 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { sql } from '../src/db';
+import { ensureActor } from '../src/actors';
+import { recordConnection } from '../src/agents';
+import { sql, withWorkspace } from '../src/db';
 import { storeImage } from '../src/files';
 import { newId } from '../src/ids';
+import { LIMITS } from '../src/limits';
 import { executeOps, type ExecCtx, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { snapshot } from '../src/read';
 import { createShare } from '../src/shares';
-import { purgeTrash, type TrashPurged } from '../src/trash';
+import { listTrash, purgeTrash, TRASH_LIST_LIMIT, type TrashPurged } from '../src/trash';
 import { closePools, newAccount, pools, testDb } from './fixtures';
 
 /** Every op must apply. */
@@ -325,5 +328,172 @@ describe.skipIf(!testDb)('trash purge', () => {
     expect(await idsIn('lanes', a.workspaceId)).not.toContain(lane);
     expect(rowsRemoved(await purgeTrash(pools().jobs))).toBe(0);
     expect(rowsRemoved(await purgeTrash(pools().jobs, 2))).toBe(0);
+  });
+});
+
+/** The context of an agent connected to `a`'s account, writing as itself. */
+async function agentOf(a: { userId: string; workspaceId: string }, name: string): Promise<ExecCtx> {
+  const { app } = pools();
+  const { connectionId } = await recordConnection({ userId: a.userId, clientId: `dcr_${newId()}`, grantId: `grant-${newId()}`, clientName: name, redirectHost: 'agent.example.com', scopes: ['notes:read', 'notes:write'], readOnly: false }, app);
+  const actorId = await withWorkspace(a.workspaceId, (tx) => ensureActor(tx, a.workspaceId, { kind: 'agent', connectionId, label: name }), { db: app });
+  return { workspaceId: a.workspaceId, actorId, actorKind: 'agent' };
+}
+
+const DAY = 86_400_000;
+
+describe.skipIf(!testDb)('trash listing', () => {
+  afterAll(closePools);
+
+  it('lists what was trashed, newest first, with where it lived, who sent it and when it goes', async () => {
+    const a = await newAccount();
+    const s = await snapshot(a.workspaceId, pools().app);
+    const board = s.boards[0]!;
+    const lane = s.lanes.find((l) => l.boardId === board.id)!;
+    const [idea, untitled, thought, inThought, other] = [newId(), newId(), newId(), newId(), newId()];
+    await ok(
+      a.ctx,
+      { type: 'note.create', id: idea, laneId: lane.id, title: 'Buy milk' },
+      { type: 'note.create', id: untitled, laneId: lane.id, title: '', body: 'Only a body   with\nspaces' },
+      { type: 'lane.create', id: thought, boardId: board.id, title: 'Plans' },
+      { type: 'note.create', id: inThought, laneId: thought, title: 'Inside' },
+      { type: 'board.create', id: other, title: 'Old board' },
+      { type: 'lane.create', id: newId(), boardId: other, title: 'On it' },
+    );
+    const agent = await agentOf(a, 'Grok');
+    await ok(agent, { type: 'note.delete', id: idea });
+    await ok(a.ctx, { type: 'note.delete', id: untitled }, { type: 'lane.delete', id: thought }, { type: 'board.delete', id: other });
+    await age('notes', idea, 3);
+    await age('notes', untitled, 2);
+    await age('lanes', thought, 1);
+
+    const { items, more } = await listTrash(a.workspaceId, { viewerId: a.userId }, pools().app);
+
+    expect(more).toBe(false);
+    expect(items.map((i) => i.id)).toEqual([other, thought, untitled, idea]);
+    const [b, l, u, n] = items;
+    expect(b).toMatchObject({ kind: 'board', title: 'Old board', board: null, lane: null, blockedBy: null, contains: 1, by: { kind: 'user', label: 'Test', self: true } });
+    expect(l).toMatchObject({ kind: 'lane', title: 'Plans', board: { id: board.id, title: board.title }, lane: null, blockedBy: null, contains: 1 });
+    expect(u).toMatchObject({ kind: 'note', title: '', excerpt: 'Only a body with spaces', lane: { id: lane.id, title: lane.title } });
+    expect(n).toMatchObject({ kind: 'note', title: 'Buy milk', board: { id: board.id, title: board.title }, lane: { id: lane.id, title: lane.title }, blockedBy: null, by: { kind: 'agent', label: 'Grok', self: false } });
+    expect(n!.excerpt).toBeUndefined();
+    // The worker's window, from the same constant.
+    expect(Date.parse(n!.purgeAt) - Date.parse(n!.deletedAt)).toBe(LIMITS.trashDays * DAY);
+    // The idea of a trashed thought comes back with it and is not listed on its own.
+    expect(items.map((i) => i.id)).not.toContain(inThought);
+    // Someone else reading it sees the name, not "you".
+    expect((await listTrash(a.workspaceId, {}, pools().app)).items[0]!.by).toMatchObject({ self: false });
+  });
+
+  it('never shows nor restores the trash of another workspace', async () => {
+    const a = await newAccount();
+    const b = await newAccount();
+    const laneA = (await snapshot(a.workspaceId, pools().app)).lanes[0]!;
+    const [secret, mine] = [newId(), newId()];
+    await ok(a.ctx, { type: 'note.create', id: secret, laneId: laneA.id, title: 'Secret of a' }, { type: 'note.delete', id: secret }, { type: 'lane.delete', id: laneA.id });
+    await age('notes', secret, 1);
+    const laneB = (await snapshot(b.workspaceId, pools().app)).lanes[0]!;
+    await ok(b.ctx, { type: 'note.create', id: mine, laneId: laneB.id, title: 'Mine' }, { type: 'note.delete', id: mine });
+
+    const seen = await listTrash(b.workspaceId, { viewerId: a.userId }, pools().app);
+    expect(seen.items.map((i) => i.id)).toEqual([mine]);
+    expect(JSON.stringify(seen)).not.toContain('Secret of a');
+    // Its ids answer not_found from the other workspace, as if they did not exist.
+    for (const op of [{ type: 'note.restore', id: secret }, { type: 'lane.restore', id: laneA.id }] as Op[]) {
+      expect(await attempt(b.ctx, op)).toMatchObject({ status: 'rejected', error: { code: 'not_found' } });
+    }
+    expect((await listTrash(a.workspaceId, {}, pools().app)).items.map((i) => i.id)).toEqual([laneA.id, secret]);
+  });
+
+  it('leaves out what is past the window, by its own date or its container’s, and what was purged', async () => {
+    const a = await newAccount();
+    const s = await snapshot(a.workspaceId, pools().app);
+    const live = s.lanes[0]!;
+    const [old, young, lane, inOldLane, gone] = [newId(), newId(), newId(), newId(), newId()];
+    await ok(
+      a.ctx,
+      { type: 'note.create', id: old, laneId: live.id, title: 'old' },
+      { type: 'note.create', id: young, laneId: live.id, title: 'young' },
+      { type: 'note.create', id: gone, laneId: live.id, title: 'gone' },
+      { type: 'lane.create', id: lane, boardId: s.boards[0]!.id, title: 'old lane' },
+      { type: 'note.create', id: inOldLane, laneId: lane, title: 'in old lane' },
+      { type: 'note.delete', id: inOldLane },
+      { type: 'lane.delete', id: lane },
+      { type: 'note.delete', id: old },
+      { type: 'note.delete', id: young },
+      { type: 'note.delete', id: gone },
+    );
+    await age('notes', old, 31);
+    await age('notes', young, 29);
+    await age('notes', inOldLane, 2);
+    await age('lanes', lane, 31);
+    // Not purged yet, and already left out.
+    expect((await listTrash(a.workspaceId, {}, pools().app)).items.map((i) => i.id)).toEqual([gone, young]);
+
+    await age('notes', gone, 40);
+    await purgeTrash(pools().jobs);
+    const after = await listTrash(a.workspaceId, {}, pools().app);
+    expect(after.items.map((i) => i.id)).toEqual([young]);
+    expect(Date.parse(after.items[0]!.purgeAt) - Date.parse(after.items[0]!.deletedAt)).toBe(LIMITS.trashDays * DAY);
+  });
+
+  it('says when a thought or board around it is in the trash too, and goes when its container does', async () => {
+    const a = await newAccount();
+    const board = (await snapshot(a.workspaceId, pools().app)).boards[0]!;
+    const [other, lane, onOther, idea, ideaOnOther] = [newId(), newId(), newId(), newId(), newId()];
+    await ok(
+      a.ctx,
+      { type: 'lane.create', id: lane, boardId: board.id, title: 'Thought' },
+      { type: 'note.create', id: idea, laneId: lane, title: 'Idea' },
+      { type: 'board.create', id: other, title: 'Other' },
+      { type: 'lane.create', id: onOther, boardId: other, title: 'On other' },
+      { type: 'note.create', id: ideaOnOther, laneId: onOther, title: 'Idea on other' },
+      // Leaves first, then their containers.
+      { type: 'note.delete', id: idea },
+      { type: 'lane.delete', id: lane },
+      { type: 'note.delete', id: ideaOnOther },
+      { type: 'lane.delete', id: onOther },
+      { type: 'board.delete', id: other },
+    );
+    await age('notes', idea, 3);
+    await age('lanes', lane, 5);
+    await age('boards', other, 1);
+    const byId = async () => new Map((await listTrash(a.workspaceId, {}, pools().app)).items.map((i) => [i.id, i]));
+
+    let items = await byId();
+    expect(items.get(idea)).toMatchObject({ blockedBy: 'lane' });
+    expect(items.get(idea)!.contains).toBeUndefined();
+    expect(items.get(lane)).toMatchObject({ blockedBy: null, contains: 0 });
+    expect(items.get(ideaOnOther)).toMatchObject({ blockedBy: 'lane' });
+    expect(items.get(onOther)).toMatchObject({ blockedBy: 'board' });
+    expect(items.get(other)).toMatchObject({ blockedBy: null, contains: 0 });
+    // The idea goes with its older thought, not on its own date.
+    expect(items.get(idea)!.purgeAt).toBe(items.get(lane)!.purgeAt);
+    expect(await attempt(a.ctx, { type: 'note.restore', id: idea })).toMatchObject({ status: 'rejected', error: { code: 'invalid', message: 'restore its column first' } });
+
+    await ok(a.ctx, { type: 'lane.restore', id: lane }, { type: 'board.restore', id: other });
+    items = await byId();
+    expect(items.get(idea)).toMatchObject({ blockedBy: null });
+    expect(items.get(onOther)).toMatchObject({ blockedBy: null });
+    expect(items.get(ideaOnOther)).toMatchObject({ blockedBy: 'lane' });
+    expect(items.has(lane)).toBe(false);
+    expect(items.has(other)).toBe(false);
+  });
+
+  it('returns at most its limit, newest first, and says there is more', async () => {
+    const a = await newAccount();
+    const lane = (await snapshot(a.workspaceId, pools().app)).lanes[0]!;
+    const ids = Array.from({ length: 5 }, () => newId());
+    await ok(a.ctx, ...ids.map((id, i): Op => ({ type: 'note.create', id, laneId: lane.id, title: `n${i}` })), ...ids.map((id): Op => ({ type: 'note.delete', id })));
+    for (const [i, id] of ids.entries()) await age('notes', id, 10 - i);
+
+    const cut = await listTrash(a.workspaceId, { limit: 3 }, pools().app);
+    expect(cut.more).toBe(true);
+    expect(cut.items.map((i) => i.id)).toEqual([ids[4], ids[3], ids[2]]);
+    const all = await listTrash(a.workspaceId, { limit: 5 }, pools().app);
+    expect(all.more).toBe(false);
+    expect(all.items).toHaveLength(5);
+    expect(TRASH_LIST_LIMIT).toBe(200);
+    // No caller gets past the cap.
+    expect((await listTrash(a.workspaceId, { limit: 10_000 }, pools().app)).items.length).toBeLessThanOrEqual(TRASH_LIST_LIMIT);
   });
 });
