@@ -603,6 +603,25 @@ export function viewFor(b: ReturnType<typeof bounds>, cw: number, ch: number, mi
   return { z, x: cw / 2 - ((b.x0 + b.x1) / 2) * z, y: h / 2 - ((b.y0 + b.y1) / 2) * z };
 }
 
+/** Under this width the canvas is a phone's. */
+const PHONE_WIDTH = 600;
+/** On a phone, a whole map framed at this zoom or more still reads. */
+const PHONE_READS = 0.6;
+/** The smallest a map opens on a phone: the centre still reads, a branch's name just about. */
+const PHONE_OPENS = 0.5;
+
+/**
+ * The view a map opens with. A wide canvas frames everything. On a phone, everything would
+ * often shrink the text past reading; then the centre and its main branches (`main`) are
+ * framed instead, so the shape of the map shows, and what hangs from the branches runs off the
+ * edges for a finger to bring in. "Fit" still shows it all.
+ */
+export function openingView(all: readonly (XY & WH)[], main: readonly (XY & WH)[], cw: number, ch: number): View {
+  const whole = viewFor(bounds(all), cw, ch);
+  if (cw >= PHONE_WIDTH || whole.z >= PHONE_READS || main.length === 0) return whole;
+  return viewFor(bounds(main), cw, ch, PHONE_OPENS);
+}
+
 /** How far the map zooms out and in. */
 export const MAP_ZOOM = { min: 0.15, max: 3 } as const;
 
