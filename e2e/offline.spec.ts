@@ -172,3 +172,38 @@ test('signing out in one tab sends the other to sign in, and nothing of the work
   await other.waitForTimeout(2000);
   expect(await cachedKeys(other)).toEqual([]);
 });
+
+test('signing out with a change not sent yet asks first, and staying keeps it until it is sent', async ({ page, context }) => {
+  await signIn(page, freshUser('ines'));
+  await settled(page);
+  await context.setOffline(true);
+  await capture(page, 'Captured before signing out');
+  await expect(card(page, 'Captured before signing out')).toBeVisible();
+  await expect.poll(() => storedOps(page)).toBe(1);
+
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  const warning = page.getByRole('alertdialog', { name: 'Sign out' });
+  await expect(warning).toHaveText(/You have 1 change that was not sent yet\. Signing out discards it\./);
+  // The choice that keeps everything is the one in focus.
+  await expect(warning.getByRole('button', { name: 'Stay signed in' })).toBeFocused();
+  await expect(warning.getByRole('button', { name: 'Sign out anyway' })).toBeVisible();
+  await warning.getByRole('button', { name: 'Stay signed in' }).click();
+  await expect(warning).toBeHidden();
+  await expect(page).toHaveURL(/\/en\/app/);
+  expect(await storedOps(page)).toBe(1);
+
+  await context.setOffline(false);
+  await settled(page);
+  await expect.poll(() => storedOps(page)).toBe(0);
+  expect(await titlesOnServer(page)).toContain('Captured before signing out');
+});
+
+test('signing out with nothing unsent goes at once', async ({ page }) => {
+  await signIn(page, freshUser('otto'));
+  await settled(page);
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/app'));
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+});

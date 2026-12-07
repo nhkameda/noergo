@@ -408,6 +408,27 @@ export class WorkspaceStore {
     await this.forget(true);
   }
 
+  /**
+   * How many changes of this person no server has confirmed: this tab's, and those stored
+   * on this device by its other tabs, open or closed. Each op once. Signing out drops them all.
+   */
+  async unsentCount(): Promise<number> {
+    const ops = new Set(this.pending.map((p) => p.opId));
+    const idb = this.source.cache && !this.gone ? (this.idb ?? openCache()) : null;
+    if (!idb) return ops.size;
+    try {
+      for (const k of (await keys(idb)).map(String)) {
+        // This tab's own key holds what `pending` already does, maybe older.
+        if (!ownKey(k, this.userId) || k.startsWith('snap:') || k === this.queueKey) continue;
+        const queue = await get<Pending[]>(k, idb);
+        if (Array.isArray(queue)) for (const p of queue) ops.add(p.opId);
+      }
+    } catch {
+      // nothing stored, private browsing
+    }
+    return ops.size;
+  }
+
   /** Another tab signed this person out: this one stops, forgets what it cached and leaves. */
   private onSignOut = (e: MessageEvent<unknown>) => {
     const data = e.data as Partial<SignOutMessage> | null;

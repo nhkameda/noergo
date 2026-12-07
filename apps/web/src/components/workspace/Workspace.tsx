@@ -28,7 +28,7 @@ import { NoteDrawer } from './NoteDrawer';
 import { focusNote } from './NoteCard';
 import { SharePanel, type ShareTargetAt } from './SharePanel';
 import { WorkspaceStore, type WorkspaceState } from './store';
-import { InlineEdit, Menu } from './ui';
+import { Confirm, InlineEdit, Menu } from './ui';
 import { firstStepsPrefs, LAYOUT } from './view-prefs';
 import './workspace.css';
 
@@ -757,6 +757,22 @@ function AccountMenu({ store, data, agentsHref, adminHref, sourceUrl, signOut, o
   const tNav = useTranslations('nav');
   const locale = useLocale();
   const file = useRef<HTMLInputElement>(null);
+  /** Changes not sent yet when the person asked to sign out: shown before anything is thrown away. */
+  const [unsent, setUnsent] = useState<number | null>(null);
+  const leave = async () => {
+    // Nothing more goes out, comes in or is cached while the server forgets the session.
+    store.stop();
+    try {
+      await signOut();
+    } catch (e) {
+      // Anything but its redirect home (offline): the session lives on, and nothing is deleted.
+      if (!isRedirect(e)) throw e;
+      // Only now, with the cookie gone: the other tabs sent to sign in find no session to come back with.
+      await store.signOutHere();
+      throw e;
+    }
+    await store.signOutHere();
+  };
 
   const importFile = async (f: File) => {
     if (!data) return;
@@ -822,18 +838,11 @@ function AccountMenu({ store, data, agentsHref, adminHref, sourceUrl, signOut, o
             </div>
             <form
               action={async () => {
-                // Nothing more goes out, comes in or is cached while the server forgets the session.
-                store.stop();
-                try {
-                  await signOut();
-                } catch (e) {
-                  // Anything but its redirect home (offline): the session lives on, and nothing is deleted.
-                  if (!isRedirect(e)) throw e;
-                  // Only now, with the cookie gone: the other tabs sent to sign in find no session to come back with.
-                  await store.signOutHere();
-                  throw e;
-                }
-                await store.signOutHere();
+                // Signing out drops every change still on this device: ask first, unless there is none.
+                const count = await store.unsentCount();
+                if (!count) return leave();
+                close();
+                setUnsent(count);
               }}
             >
               <button type="submit" className="w-menu__item">
@@ -843,6 +852,9 @@ function AccountMenu({ store, data, agentsHref, adminHref, sourceUrl, signOut, o
           </>
         )}
       </Menu>
+      {unsent !== null && (
+        <Confirm label={tNav('signOut')} message={t('signOutUnsent.message', { count: unsent })} keep={t('signOutUnsent.stay')} proceed={t('signOutUnsent.leave')} onKeep={() => setUnsent(null)} onProceed={leave} />
+      )}
       <input
         ref={file}
         type="file"
