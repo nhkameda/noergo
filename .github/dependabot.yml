@@ -23,6 +23,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # init and analyze must be the same version: bumped one at a time, the analysis fails.
+      codeql:
+        patterns: ["github/codeql-action/*"]
   - package-ecosystem: docker
     directory: /docker
     schedule:
