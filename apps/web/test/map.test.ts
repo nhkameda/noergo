@@ -2,7 +2,7 @@ import type { LaneDto, LayoutDto, LinkDto, NoteDto } from '@noergo/core/dto';
 import { opSchema, type Op } from '@noergo/core/ops/schema';
 import { describe, expect, it } from 'vitest';
 import { BRANCH_COLORS, COLORS } from '@noergo/core/limits';
-import { boundary, branchColors, buildPath, childSpot, edgeBetween, geometry, laneMap, openingView, ROOT_DEFAULT, treeLayout, viewFor, zoomAt, type Box, type Branch, type WH } from '@/components/workspace/map';
+import { boundary, branchColors, buildPath, childSpot, edgeBetween, FOLLOW_REST_MS, geometry, laneMap, mayFollow, openingView, ROOT_DEFAULT, treeLayout, viewFor, zoomAt, type Box, type Branch, type WH } from '@/components/workspace/map';
 import { hangingPair, mapBranches, mapTree } from '@/components/workspace/tree';
 import { fromSnapshot, withPending, type Data } from '@/components/workspace/model';
 
@@ -346,6 +346,20 @@ describe('branch colours', () => {
 });
 
 describe('view', () => {
+  it('follows an agent only with no hand on the map, and only once it has rested since the hand left', () => {
+    // Resting long enough, nothing held: it follows.
+    expect(mayFollow(10_000, 4_000, false)).toBe(true);
+    // A drag or pan held longer than the rest never lets the camera move under the hand.
+    expect(mayFollow(60_000, 4_000, true)).toBe(false);
+    // Let go a moment ago: the rest starts again from there.
+    expect(mayFollow(60_000, 59_000, false)).toBe(false);
+    expect(mayFollow(60_000, 60_000 - FOLLOW_REST_MS, false)).toBe(false);
+    expect(mayFollow(60_001, 60_000 - FOLLOW_REST_MS, false)).toBe(true);
+    // Never touched.
+    expect(mayFollow(0, -Infinity, false)).toBe(true);
+    expect(mayFollow(0, -Infinity, true)).toBe(false);
+  });
+
   it('frames the content and zooms around the pointer', () => {
     const v = viewFor({ x0: -100, y0: -50, x1: 100, y1: 50 }, 1000, 700);
     expect(v.z).toBe(1.1);

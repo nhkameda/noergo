@@ -622,6 +622,18 @@ export function openingView(all: readonly (XY & WH)[], main: readonly (XY & WH)[
   return viewFor(bounds(main), cw, ch, PHONE_OPENS);
 }
 
+/** How long the map rests after the hand last touched it or let go before the camera follows an agent. */
+export const FOLLOW_REST_MS = 5000;
+
+/**
+ * Whether the camera may follow an agent now: never while a hand is on the map (a press, a
+ * drag, a pan or a pinch under way, however long it lasts), and only once the map has rested
+ * since the hand last touched it or let go. `touched` and `now` are on one clock.
+ */
+export function mayFollow(now: number, touched: number, holding: boolean): boolean {
+  return !holding && now - touched > FOLLOW_REST_MS;
+}
+
 /** How far the map zooms out and in. */
 export const MAP_ZOOM = { min: 0.15, max: 3 } as const;
 
