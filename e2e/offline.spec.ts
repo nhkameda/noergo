@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { capture, card, freshUser, secondTab, settled, signIn } from './helpers';
 
@@ -89,4 +90,45 @@ test('two tabs offline each keep their change, and a new tab sends both once the
   await settled(again);
   expect(await titlesOnServer(again)).toEqual(expect.arrayContaining(['Written in the first tab', 'Written in the second tab']));
   await expect.poll(() => storedOps(again)).toBe(0);
+});
+
+test('an edit made offline that cannot apply over a rewrite made elsewhere is kept in a new note', async ({ page, context }) => {
+  await signIn(page, freshUser('rui'));
+  const origin = new URL(page.url()).origin;
+  const id = await card(page, 'Quick capture').getAttribute('data-note-id');
+  await card(page, 'Quick capture').click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: 'Write' }).click();
+  const body = drawer.getByRole('textbox', { name: 'Note' });
+  await expect(body).toBeEditable();
+  await settled(page);
+
+  await context.setOffline(true);
+  const typed = (await body.inputValue()).replace('everything', 'every idea');
+  expect(typed).toContain('every idea');
+  await body.fill(typed);
+  // Longer than the pause after which the editor saves.
+  await page.waitForTimeout(1200);
+  await expect.poll(() => storedOps(page)).toBe(1);
+  await page.close();
+
+  // Meanwhile another device rewrites the whole text.
+  await context.setOffline(false);
+  const { note } = (await (await context.request.get(`/api/notes/${id}`)).json()) as { note: { version: number } };
+  const rewrite = await context.request.post('/api/ops', {
+    headers: { Origin: origin },
+    data: { ops: [{ opId: randomUUID(), op: { type: 'note.update', id, baseVersion: note.version, body: '在另一台设备上整段重写。' } }] },
+  });
+  expect(((await rewrite.json()) as { results: Array<{ status: string }> }).results[0]!.status).toBe('applied');
+
+  const again = await context.newPage();
+  await again.goto('/en/app');
+  await expect(again.getByText('An edit to “Quick capture” made offline could not be merged with what changed since. Your text was kept in a new note, “Quick capture (offline copy)”.')).toBeVisible();
+  await settled(again);
+  await expect(card(again, 'Quick capture (offline copy)')).toBeVisible();
+  const notes = ((await (await again.request.get('/api/snapshot')).json()) as { notes: Array<{ id: string; title: string }> }).notes;
+  const copy = notes.find((n) => n.title === 'Quick capture (offline copy)')!;
+  const bodyOf = async (noteId: string) => ((await (await again.request.get(`/api/notes/${noteId}`)).json()) as { note: { body: string } }).note.body;
+  expect(await bodyOf(copy.id)).toBe(typed);
+  expect(await bodyOf(id!)).toBe('在另一台设备上整段重写。');
 });
