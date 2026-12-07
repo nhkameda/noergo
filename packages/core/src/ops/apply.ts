@@ -26,7 +26,10 @@ export interface OpCtx {
   wikiLanes?: ReadonlySet<string>;
 }
 
-/** One entity change with the state before it, so a later revert can restore it. */
+/**
+ * One entity change with the state before it. The change log stores a note's `before`
+ * without its body (ops/execute.ts): it says where the note was, not what it said.
+ */
 export interface ChangeEffect {
   after: Effect;
   before: Effect | null;
