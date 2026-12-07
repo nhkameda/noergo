@@ -13,6 +13,7 @@ import { DomainError, notFound } from '../errors';
 import { LIMITS } from '../limits';
 import { between } from '../position';
 import type { CoverInput, NodeRef, Op, Placement } from './schema';
+import { maybeRevision } from './revision';
 import { propagateRename, resolvePending, syncWikilinks } from './wikilinks';
 
 export interface OpCtx {
@@ -173,42 +174,6 @@ async function assertNode(tx: Tx, ctx: OpCtx, ref: NodeRef): Promise<void> {
 }
 
 const stamp = (ctx: OpCtx) => ({ updated_by: ctx.actorId, updated_at: new Date() });
-
-// ───────────────────────────── revisions
-
-/**
- * Snapshot the note before it changes, so any edit can be undone from history. Writes by
- * agents always cut a revision first; consecutive edits by the same person within the
- * coalescing window share one.
- */
-async function maybeRevision(tx: Tx, ctx: OpCtx, note: Note): Promise<void> {
-  let cut = ctx.actorKind !== 'user' || note.updated_by !== ctx.actorId;
-  if (!cut) {
-    const last = await tx
-      .selectFrom('note_revisions')
-      .select('created_at')
-      .where('workspace_id', '=', ctx.workspaceId)
-      .where('note_id', '=', note.id)
-      .orderBy('version', 'desc')
-      .limit(1)
-      .executeTakeFirst();
-    const since = last ? new Date(last.created_at).getTime() : new Date(note.created_at).getTime();
-    cut = Date.now() - since > LIMITS.revisionCoalesceMs;
-  }
-  if (!cut) return;
-  await tx
-    .insertInto('note_revisions')
-    .values({
-      workspace_id: ctx.workspaceId,
-      note_id: note.id,
-      version: note.version,
-      title: note.title,
-      body: note.body,
-      tags: note.tags,
-      actor_id: note.updated_by,
-    })
-    .execute();
-}
 
 // ───────────────────────────── body edits
 
