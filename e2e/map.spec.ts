@@ -80,6 +80,15 @@ test('the map of a column: create, connect, style, organise, and it survives a r
   await expect(page.locator('.w-map__head')).toHaveCount(2);
   expect(await spot(node(page, 'Barista'))).toEqual(before);
 
+  // The panel the brush opens takes the focus: Esc puts it away, and the map stays open.
+  await page.locator('.w-map').getByRole('button', { name: 'Customise “Inbox”' }).click();
+  const customise = page.getByRole('dialog', { name: /^Customise thought/ });
+  await expect(customise).toBeVisible();
+  await expect(customise.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(customise).toBeHidden();
+  await expect(page.locator('.w-map')).toBeVisible();
+
   // Esc with nothing selected: back to the board, where the new notes are cards.
   await page.locator('.w-map__canvas').focus();
   await page.keyboard.press('Escape');

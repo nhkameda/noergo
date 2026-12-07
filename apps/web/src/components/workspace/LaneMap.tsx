@@ -154,7 +154,12 @@ function frozen(nodes: readonly MapNode[]): LayoutNode[] {
   return nodes.filter((n) => !n.placed).map((n) => ({ kind: n.ref.kind, id: n.ref.id, x: Math.round(n.x), y: Math.round(n.y), shape: n.shape, fill: n.fill, size: n.size, color: n.color }));
 }
 
-export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId: string; blocked: boolean; onClose: () => void }) {
+/**
+ * `blocked`: keys that reach nobody stay off the map (a note, a panel or search is open).
+ * `covered`: a panel open over the map (customise, a board's look, search) takes every key and
+ * paste, wherever the focus is.
+ */
+export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Data; laneId: string; blocked: boolean; covered: boolean; onClose: () => void }) {
   const t = useTranslations('app');
   const { store, actions, openNote, dismissNote, customize, can, share } = useWorkspace();
   const { lanes, notes, links, layouts } = data;
@@ -1100,9 +1105,14 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
 
   // ───────────────────────────── keyboard, wheel, paste
 
-  /** Keys reach the map when it has focus, or nobody has (and no drawer or search is open). */
+  /**
+   * Keys reach the map when it has focus, or nobody has (and no drawer or search is open);
+   * never while a panel is open over it: Esc closes that panel and leaves the map open, and a
+   * pasted picture goes to the panel alone. The note drawer sits beside the map and is not
+   * one of those: with the focus back on the map, Esc still puts the selection and the note away.
+   */
   const forMap = (target: EventTarget | null) => {
-    if (isEditable(target)) return false;
+    if (covered || isEditable(target)) return false;
     // A menu open over the map takes its own keys: Esc closes it, not the map.
     if (target instanceof Element && target.closest('[popover]')) return false;
     if (target instanceof Node && root.current?.contains(target)) return true;

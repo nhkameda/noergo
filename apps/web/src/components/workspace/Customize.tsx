@@ -49,8 +49,13 @@ export function CustomizePanel({ data, target, onClose }: { data: Data; target: 
 
   // Opens beside what was clicked (or dropped on), so the column stays in sight while it
   // changes; below it when there is no room at the sides. On a phone it is a bottom sheet.
+  // The focus goes in, to its close button: Esc and a paste are then the panel's, and the
+  // map or column it was opened from does not take them as its own.
+  const closer = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (panel.current) openPanel(panel.current, target.anchor, 'beside');
+    if (!panel.current) return;
+    openPanel(panel.current, target.anchor, 'beside');
+    closer.current?.focus({ preventScroll: true });
   }, [target.anchor]);
 
   const closed = useEffectEvent(() => onClose());
@@ -64,8 +69,10 @@ export function CustomizePanel({ data, target, onClose }: { data: Data; target: 
     return () => p.removeEventListener('toggle', onToggle);
   }, []);
 
-  // ⌘V of a screenshot while the panel is open.
+  // ⌘V of a screenshot while the panel is open, unless something else already took it: one
+  // paste, one upload.
   const pasted = useEffectEvent((e: ClipboardEvent) => {
+    if (e.defaultPrevented) return;
     const file = firstImage(e.clipboardData);
     if (!file) return;
     e.preventDefault();
@@ -157,7 +164,7 @@ export function CustomizePanel({ data, target, onClose }: { data: Data; target: 
           </h2>
           <NameField id="w-customize-title" value={lane.title} label={t('customize.name')} maxLength={LIMITS.laneTitle} onSave={(title) => actions.updateLane(lane.id, { title })} />
         </div>
-        <button type="button" className="w-icon-btn" onClick={close} aria-label={t('customize.close')} title={t('customize.close')}>
+        <button ref={closer} type="button" className="w-icon-btn" onClick={close} aria-label={t('customize.close')} title={t('customize.close')}>
           <IconClose />
         </button>
       </header>
