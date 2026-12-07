@@ -6,7 +6,6 @@ import {
   microsoftIdentity,
   oidcIdentity,
   redactText,
-  sessionState,
   signInFederated,
   type FederatedIdentity,
   type SignInPolicy,
@@ -20,6 +19,7 @@ import MicrosoftEntraID from 'next-auth/providers/microsoft-entra-id';
 import type { NextRequest } from 'next/server';
 import { LOCALE_COOKIE } from '@/i18n/routing';
 import { PUBLIC_URL } from '@/lib/env';
+import { checkSessionState } from '@/lib/session-check';
 
 /**
  * Auth.js v5, used for the OAuth dance only. Accounts, links and the signup policy live
@@ -177,7 +177,8 @@ function config(req: NextRequest | undefined): NextAuthConfig {
           return { sub: user.id, uid: user.id, epoch: user.epoch };
         }
         if (!token.uid || token.epoch === undefined) return null;
-        const state = await sessionState(token.uid, token.epoch);
+        // A database error is thrown on (Auth.js makes it "no session"); lib/session-check.ts tells the caller.
+        const state = await checkSessionState(token.uid, token.epoch);
         if (!state) return null;
         return { ...token, role: state.role, locale: state.locale };
       },
