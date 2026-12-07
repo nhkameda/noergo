@@ -108,6 +108,43 @@ export async function noteAgentWrite(principal: Pick<AgentPrincipal, 'kind' | 'i
   }
 }
 
+// ───────────────────────────── one account's first steps, for its own screen
+
+/** How far one account got with agents: the app's "First steps" list reads it. */
+export interface FirstSteps {
+  /**
+   * It has an agent at hand now: a personal token that is neither revoked nor expired, or an
+   * OAuth connection that is not revoked and was used. The connection row is written at
+   * consent, before the client fetches its token; many never get further, and those are not
+   * an agent connected.
+   */
+  connected: boolean;
+  /** One of its connections or tokens wrote, revoked since or not. */
+  agentWrote: boolean;
+}
+
+/**
+ * The first steps of one account, in one query. Like the marks above it never throws: a list
+ * of hints must not break the page that shows it, and an error answers "not yet" to both.
+ */
+export async function firstSteps(userId: string, db: Db = getDb()): Promise<FirstSteps> {
+  const none: FirstSteps = { connected: false, agentWrote: false };
+  if (!isUuid(userId)) return none;
+  try {
+    const { rows } = await sql<FirstSteps>`
+      SELECT
+        EXISTS (SELECT 1 FROM api_tokens t WHERE t.user_id = ${userId} AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now()))
+          OR EXISTS (SELECT 1 FROM agent_connections c WHERE c.user_id = ${userId} AND c.revoked_at IS NULL AND c.last_used_at IS NOT NULL) AS connected,
+        EXISTS (SELECT 1 FROM agent_connections c WHERE c.user_id = ${userId} AND c.first_write_at IS NOT NULL)
+          OR EXISTS (SELECT 1 FROM api_tokens t WHERE t.user_id = ${userId} AND t.first_write_at IS NOT NULL) AS "agentWrote"`.execute(db);
+    const row = rows[0];
+    return row ? { connected: row.connected === true, agentWrote: row.agentWrote === true } : none;
+  } catch (err) {
+    failed('first_steps', err);
+    return none;
+  }
+}
+
 // ───────────────────────────── the funnel, for the administrator
 
 /**
