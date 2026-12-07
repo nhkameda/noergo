@@ -466,34 +466,101 @@
   "agents": {
     "pageTitle": "Agents · noergo",
     "title": "Think out loud with your agents",
-    "lead": "Connect ChatGPT, Grok, Claude or any MCP client. They read your boards and write on them as you talk, and you watch the mind map grow in noergo.",
+    "lead": "Connect Claude, Grok, ChatGPT or any other MCP client. They read your boards and write on them as you talk, and you watch the mind map grow in noergo.",
     "serverUrl": "Server address",
     "copy": "Copy",
     "copied": "Copied",
     "notEnabled": "On this noergo, the administrator enables agents account by account. Ask them to enable yours.",
     "howTitle": "How to connect",
-    "tryTitle": "Then try",
-    "try": "Open a thought’s mind map in noergo and say: “Build a mind map here about a slow trip along the coast.”",
+    "asOf": "The plans and limits on these cards are what each vendor documented on {date}.",
+    "command": "Command",
+    "facts": {
+      "plans": "Who can add it",
+      "writes": "Writing",
+      "phone": "Phone"
+    },
     "clients": {
+      "claude": {
+        "name": "Claude",
+        "where": "claude.ai, the desktop app and the phone app",
+        "action": "Add to Claude",
+        "owner": "Owner of a Team or Enterprise plan? Add it for the whole organization.",
+        "steps": "The link opens Claude with noergo’s name and address filled in. Check them, click Add, then Connect, and sign in to noergo. By hand: Customize → Connectors → + Add → Add custom connector, then paste the server address.",
+        "plans": "Free (one custom connector), Pro, Max, Ultra, Team and Enterprise. On Team and Enterprise an Owner adds it, and each member then clicks Connect.",
+        "writes": "Yes. For each tool you choose whether Claude asks first, may always use it, or is blocked from it.",
+        "phone": "The phone app uses a connector added on the web or in the desktop app."
+      },
       "grok": {
         "name": "Grok",
-        "steps": "On grok.com, open Connectors → New connector → Custom. Paste the server address and sign in to noergo when asked. Grok uses connectors in chat and in voice mode."
+        "where": "grok.com",
+        "action": "Open Grok connectors",
+        "steps": "Click New Connector, choose Custom, paste the server address and sign in to noergo when Grok asks.",
+        "plans": "Grok’s documentation says connectors are available to all Grok users, but not whether custom ones come with every plan. On Business and Enterprise an admin adds them.",
+        "writes": "Grok says its connectors can write back. Its documentation does not say whether it asks you first."
       },
       "chatgpt": {
         "name": "ChatGPT",
-        "steps": "On chatgpt.com, turn on Developer mode (Settings → Apps), then create an app with the server address and OAuth sign-in. Writing needs a Business, Enterprise or Edu workspace; on Pro, ChatGPT can only search and read. Voice mode is not documented to call apps; dictating into the chat works."
-      },
-      "claude": {
-        "name": "Claude",
-        "steps": "On claude.ai, Settings → Connectors → Add custom connector. Paste the server address and sign in to noergo when asked."
+        "where": "chatgpt.com, in the browser",
+        "action": "Open ChatGPT plugins",
+        "steps": "Click +, then Add custom MCP server. Name it noergo, paste the server address under Connection, pick OAuth, accept the warning and click Create as a plugin. Developer mode is no longer needed.",
+        "plans": "Business, Enterprise and Edu workspaces. On Business only admins and owners add it; on Enterprise and Edu, whoever the admin allows. Pro can add it to search and read. OpenAI’s help does not mention Free, Go or Plus.",
+        "writes": "Business, Enterprise and Edu only; on Pro it reads. By default ChatGPT asks you to confirm each write.",
+        "phone": "You add it on the web. OpenAI does not say whether it then works in the phone app or in voice."
       },
       "claudeCode": {
         "name": "Claude Code",
-        "steps": "Run: claude mcp add --transport http noergo {url}, then /mcp to sign in."
+        "where": "In the terminal",
+        "steps": "Run this command, then type /mcp in Claude Code to sign in to noergo. A connector you added on claude.ai shows up here too when you use the same Claude account.",
+        "writes": "Yes, with your approval."
       },
-      "cursor": {
-        "name": "Cursor and other MCP clients",
-        "steps": "Add a remote MCP server (Streamable HTTP) with the server address. Clients that cannot sign in through OAuth can use a personal token below, sent as Authorization: Bearer."
+      "grokBuild": {
+        "name": "Grok Build (formerly Cursor)",
+        "where": "The desktop app",
+        "action": "Add to Grok Build",
+        "steps": "The link opens Grok Build to install noergo. Sign in to noergo when it asks. Without the link, put this entry in ~/.cursor/mcp.json.",
+        "config": "mcp.json",
+        "writes": "Yes. By default Grok Build asks before it uses a tool."
+      },
+      "vscode": {
+        "name": "VS Code (GitHub Copilot)",
+        "where": "The editor",
+        "action": "Add to VS Code",
+        "steps": "The link opens noergo’s details in VS Code for you to review before it installs. Sign in to noergo when it asks."
+      },
+      "antigravity": {
+        "name": "Antigravity CLI",
+        "where": "In the terminal",
+        "steps": "Run this command; Antigravity handles the sign-in to noergo by itself. Since June 2026 it replaces the Gemini CLI for Google AI Pro, Ultra and free accounts."
+      },
+      "gemini": {
+        "name": "Gemini",
+        "where": "gemini.google.com",
+        "action": "Open Gemini",
+        "steps": "Go to Settings → Connected Apps, click Add a custom app under Custom apps, paste the server address and click Next.",
+        "plans": "A personal account, 18 or over, in the United States, in English, with History on. Google does not say which plans include it.",
+        "writes": "Yes. Gemini asks you to confirm every write.",
+        "phone": "You add it on the web; after that the Gemini phone app can use it too."
+      },
+      "other": {
+        "name": "Any other MCP client",
+        "where": "Streamable HTTP",
+        "steps": "Add a remote server at the server address, with the Streamable HTTP transport. A client that knows OAuth signs in by itself. One that does not sends a personal token from this page as Authorization: Bearer."
+      }
+    },
+    "promptsTitle": "Then say",
+    "promptsLead": "Copy one, or say it in your own words.",
+    "prompts": {
+      "map": {
+        "text": "Build a mind map here about a slow trip along the coast.",
+        "hint": "Open a thought’s map in noergo first. That map is “here”, and the ideas appear on it as the agent writes them."
+      },
+      "sort": {
+        "text": "Sort the notes in my noergo Inbox into thoughts, one per subject.",
+        "hint": "The agent creates the thoughts it needs and moves each note into one of them."
+      },
+      "ask": {
+        "text": "What have I written in noergo about the coast trip?",
+        "hint": "This one only reads, so it also works where the assistant cannot write."
       }
     },
     "signInToManage": "Sign in to see your connected agents and personal tokens.",
@@ -504,6 +571,8 @@
     "createdAt": "Created {date}",
     "lastUsed": "Last used {date}",
     "neverUsed": "Not used yet",
+    "firstWrite": "Wrote for the first time on {date}",
+    "notWritten": "Has not written yet",
     "readOnlyBadge": "Read only",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect {name}? It loses access within a minute.",

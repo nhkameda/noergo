@@ -466,34 +466,101 @@
   "agents": {
     "pageTitle": "Agentes · noergo",
     "title": "Pense em voz alta com seus agentes",
-    "lead": "Conecte o ChatGPT, o Grok, o Claude ou qualquer cliente MCP. Eles leem seus quadros e escrevem neles enquanto você fala, e você vê o mapa mental crescer no noergo.",
+    "lead": "Conecte o Claude, o Grok, o ChatGPT ou qualquer outro cliente MCP. Eles leem seus quadros e escrevem neles enquanto você fala, e você vê o mapa mental crescer no noergo.",
     "serverUrl": "Endereço do servidor",
     "copy": "Copiar",
     "copied": "Copiado",
     "notEnabled": "Neste noergo, os agentes são liberados conta a conta pela administração. Peça a liberação da sua.",
     "howTitle": "Como conectar",
-    "tryTitle": "Depois, experimente",
-    "try": "Abra o mapa mental de um pensamento no noergo e diga: “Monte aqui um mapa mental sobre uma viagem sem pressa pelo litoral.”",
+    "asOf": "Os planos e limites destes cartões são o que cada fabricante documentou em {date}.",
+    "command": "Comando",
+    "facts": {
+      "plans": "Quem pode adicionar",
+      "writes": "Escrita",
+      "phone": "Celular"
+    },
     "clients": {
+      "claude": {
+        "name": "Claude",
+        "where": "claude.ai, o app para computador e o app de celular",
+        "action": "Adicionar ao Claude",
+        "owner": "Proprietário de um plano Team ou Enterprise? Adicione para a organização inteira.",
+        "steps": "O link abre o Claude com o nome e o endereço do noergo já preenchidos. Confira, clique em Add e depois em Connect, e entre no noergo. À mão: Customize → Connectors → + Add → Add custom connector, e cole o endereço do servidor.",
+        "plans": "Free (um conector personalizado), Pro, Max, Ultra, Team e Enterprise. No Team e no Enterprise quem adiciona é o proprietário, e depois cada membro clica em Connect.",
+        "writes": "Sim. Para cada ferramenta você escolhe se o Claude pergunta antes, se pode usar sempre ou se fica bloqueado.",
+        "phone": "O app de celular usa o conector adicionado na web ou no app para computador."
+      },
       "grok": {
         "name": "Grok",
-        "steps": "No grok.com, abra Conectores → Novo conector → Personalizado. Cole o endereço do servidor e entre no noergo quando ele pedir. O Grok usa os conectores no chat e no modo de voz."
+        "where": "grok.com",
+        "action": "Abrir os conectores do Grok",
+        "steps": "Clique em New Connector, escolha Custom, cole o endereço do servidor e entre no noergo quando o Grok pedir.",
+        "plans": "A documentação do Grok diz que os conectores estão disponíveis para todos os usuários, mas não diz se os personalizados entram em todos os planos. No Business e no Enterprise, quem adiciona é o admin.",
+        "writes": "O Grok diz que os conectores escrevem de volta. A documentação não diz se ele pergunta antes."
       },
       "chatgpt": {
         "name": "ChatGPT",
-        "steps": "No chatgpt.com, ligue o Modo desenvolvedor (Configurações → Apps) e crie um app com o endereço do servidor e entrada por OAuth. Escrever exige um espaço Business, Enterprise ou Edu; no Pro, o ChatGPT só busca e lê. A documentação não diz que o modo de voz chama apps; ditar no chat funciona."
-      },
-      "claude": {
-        "name": "Claude",
-        "steps": "No claude.ai, Configurações → Conectores → Adicionar conector personalizado. Cole o endereço do servidor e entre no noergo quando ele pedir."
+        "where": "chatgpt.com, no navegador",
+        "action": "Abrir os plugins do ChatGPT",
+        "steps": "Clique em + e depois em Add custom MCP server. Dê o nome noergo, cole o endereço do servidor em Connection, escolha OAuth, aceite o aviso e clique em Create as a plugin. O modo desenvolvedor não é mais necessário.",
+        "plans": "Espaços Business, Enterprise e Edu. No Business só admins e owners adicionam; no Enterprise e no Edu, quem o admin liberar. O Pro adiciona para buscar e ler. A ajuda da OpenAI não fala de Free, Go nem Plus.",
+        "writes": "Só Business, Enterprise e Edu; no Pro, ele só lê. Por padrão, o ChatGPT pede confirmação antes de cada escrita.",
+        "phone": "Adiciona-se pela web. A OpenAI não diz se depois funciona no app de celular ou na voz."
       },
       "claudeCode": {
         "name": "Claude Code",
-        "steps": "Rode: claude mcp add --transport http noergo {url}, e depois /mcp para entrar."
+        "where": "No terminal",
+        "steps": "Rode o comando e depois digite /mcp no Claude Code para entrar no noergo. Um conector adicionado no claude.ai também aparece aqui quando você usa a mesma conta do Claude.",
+        "writes": "Sim, com a sua aprovação."
       },
-      "cursor": {
-        "name": "Cursor e outros clientes MCP",
-        "steps": "Adicione um servidor MCP remoto (Streamable HTTP) com o endereço do servidor. Cliente que não entra por OAuth pode usar um token pessoal (abaixo), enviado como Authorization: Bearer."
+      "grokBuild": {
+        "name": "Grok Build (antigo Cursor)",
+        "where": "O app para computador",
+        "action": "Adicionar ao Grok Build",
+        "steps": "O link abre o Grok Build para instalar o noergo. Entre no noergo quando ele pedir. Sem o link, ponha esta entrada em ~/.cursor/mcp.json.",
+        "config": "mcp.json",
+        "writes": "Sim. Por padrão, o Grok Build pede aprovação antes de usar uma ferramenta."
+      },
+      "vscode": {
+        "name": "VS Code (GitHub Copilot)",
+        "where": "O editor",
+        "action": "Adicionar ao VS Code",
+        "steps": "O link abre os detalhes do noergo no VS Code para você revisar antes de instalar. Entre no noergo quando ele pedir."
+      },
+      "antigravity": {
+        "name": "Antigravity CLI",
+        "where": "No terminal",
+        "steps": "Rode o comando; o Antigravity cuida sozinho da entrada no noergo. Desde junho de 2026 ele substitui o Gemini CLI para contas Google AI Pro, Ultra e gratuitas."
+      },
+      "gemini": {
+        "name": "Gemini",
+        "where": "gemini.google.com",
+        "action": "Abrir o Gemini",
+        "steps": "Vá em Settings → Connected Apps, clique em Add a custom app (em Custom apps), cole o endereço do servidor e clique em Next.",
+        "plans": "Conta pessoal, de quem tem 18 anos ou mais e está nos Estados Unidos, com o Gemini em inglês e o History ligado. O Google não diz quais planos incluem o recurso.",
+        "writes": "Sim. O Gemini pede confirmação para cada escrita.",
+        "phone": "Adiciona-se pela web; depois disso o app de celular do Gemini também usa."
+      },
+      "other": {
+        "name": "Qualquer outro cliente MCP",
+        "where": "Streamable HTTP",
+        "steps": "Adicione um servidor remoto no endereço do servidor, com o transporte Streamable HTTP. Cliente que sabe OAuth entra sozinho. O que não sabe manda um token pessoal desta página como Authorization: Bearer."
+      }
+    },
+    "promptsTitle": "Depois, diga",
+    "promptsLead": "Copie uma destas frases ou diga do seu jeito.",
+    "prompts": {
+      "map": {
+        "text": "Monte aqui um mapa mental sobre uma viagem sem pressa pelo litoral.",
+        "hint": "Antes, abra o mapa de um pensamento no noergo. O “aqui” é esse mapa, e as ideias aparecem nele conforme o agente escreve."
+      },
+      "sort": {
+        "text": "Organize as notas da Entrada do meu noergo em pensamentos, um por assunto.",
+        "hint": "O agente cria os pensamentos que faltarem e move cada nota para um deles."
+      },
+      "ask": {
+        "text": "O que eu já escrevi no noergo sobre a viagem pelo litoral?",
+        "hint": "Esta só lê, então funciona também onde o assistente não pode escrever."
       }
     },
     "signInToManage": "Entre para ver seus agentes conectados e seus tokens pessoais.",
@@ -504,6 +571,8 @@
     "createdAt": "Criado em {date}",
     "lastUsed": "Último uso em {date}",
     "neverUsed": "Ainda não usado",
+    "firstWrite": "Escreveu pela primeira vez em {date}",
+    "notWritten": "Ainda não escreveu",
     "readOnlyBadge": "Só leitura",
     "disconnect": "Desconectar",
     "disconnectConfirm": "Desconectar {name}? Ele perde o acesso em até um minuto.",

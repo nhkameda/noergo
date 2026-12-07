@@ -118,6 +118,9 @@ test('an agent finds the server, connects over OAuth, writes on the board, refre
 
   const { tokens, refresh } = await connectAgent(page, agent, 'E2E Agent');
   expect(tokens.scope.split(' ').sort()).toEqual(['notes:read', 'notes:write']);
+  await page.goto('/en/agents');
+  const row = page.getByRole('listitem').filter({ hasText: 'E2E Agent' });
+  await expect(row.getByText('Has not written yet')).toBeVisible();
 
   // The agent at work: what it writes reaches the open board.
   const init = await rpc(agent, tokens.access_token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
@@ -147,10 +150,14 @@ test('an agent finds the server, connects over OAuth, writes on the board, refre
   expect(next.refresh_token).not.toBe(tokens.refresh_token);
   expect((await rpc(agent, next.access_token, 'tools/list')).status()).toBe(200);
 
+  // The Agents page now says it wrote (the mark is written after the call answers, so wait).
+  await expect(async () => {
+    await page.goto('/en/agents');
+    await expect(row.getByText(/^Wrote for the first time on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(row.getByText('Has not written yet')).toHaveCount(0);
+
   // Disconnecting on the Agents page cuts the agent off at once.
-  await page.goto('/en/agents');
-  const row = page.getByRole('listitem').filter({ hasText: 'E2E Agent' });
-  await expect(row).toBeVisible();
   page.once('dialog', (d) => void d.accept());
   await row.getByRole('button', { name: 'Disconnect' }).click();
   await expect(row).toHaveCount(0);
@@ -167,6 +174,8 @@ test('a note link from an agent opens the note even when the browser’s copy of
   await page.getByRole('textbox', { name: 'Name' }).fill('Script');
   await page.getByRole('button', { name: 'Create token' }).click();
   const token = await page.locator('#nr-token').inputValue();
+  const script = page.getByRole('listitem').filter({ hasText: 'nrg_' });
+  await expect(script.getByText('Has not written yet')).toBeVisible();
 
   // The board is seen once and kept in the browser; then the person goes elsewhere.
   await page.goto('/en/app');
@@ -193,6 +202,10 @@ test('a note link from an agent opens the note even when the browser’s copy of
   await tool(agent, token, 'add_notes', { thought_id: inbox.id, ideas: [{ title: 'Written while away' }] });
   const found = (await tool(agent, token, 'search', { query: 'Written while away' })) as { results: Array<{ title: string; url: string }> };
   const link = new URL(found.results.find((r) => r.title === 'Written while away')!.url);
+  await expect(async () => {
+    await page.reload();
+    await expect(script.getByText(/^Wrote for the first time on /)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
   // The cached board shows first and lacks the note; the link waits for the server's.
   await page.goto(`${link.pathname}${link.hash}`);

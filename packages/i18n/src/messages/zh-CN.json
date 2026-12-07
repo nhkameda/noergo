@@ -466,34 +466,101 @@
   "agents": {
     "pageTitle": "智能体 · noergo",
     "title": "和你的智能体一起出声思考",
-    "lead": "连接 ChatGPT、Grok、Claude 或任何 MCP 客户端。你说话时，它们读取并写入你的看板，你在 noergo 里看着思维导图长出来。",
+    "lead": "连接 Claude、Grok、ChatGPT 或任何其他 MCP 客户端。你说话时，它们读取并写入你的看板，你在 noergo 里看着思维导图长出来。",
     "serverUrl": "服务器地址",
     "copy": "复制",
     "copied": "已复制",
     "notEnabled": "在这个 noergo 上，管理员按账号逐个开通智能体。请让管理员为你的账号开通。",
     "howTitle": "如何连接",
-    "tryTitle": "然后试试",
-    "try": "在 noergo 里打开一个想法的思维导图，然后说：“在这里为一次不赶时间的海岸旅行做一张思维导图。”",
+    "asOf": "这些卡片上的方案和限制，依据的是各厂商在{date}的文档说明。",
+    "command": "命令",
+    "facts": {
+      "plans": "谁能添加",
+      "writes": "写入",
+      "phone": "手机"
+    },
     "clients": {
+      "claude": {
+        "name": "Claude",
+        "where": "claude.ai、桌面应用和手机应用",
+        "action": "添加到 Claude",
+        "owner": "你是 Team 或 Enterprise 方案的所有者？为整个组织添加。",
+        "steps": "链接会打开 Claude，并已填好 noergo 的名称和地址。核对后点 Add，再点 Connect，然后登录 noergo。手动添加：Customize → Connectors → + Add → Add custom connector，再粘贴服务器地址。",
+        "plans": "Free（一个自定义连接器）、Pro、Max、Ultra、Team 和 Enterprise。在 Team 和 Enterprise 上由所有者添加，之后每位成员点 Connect。",
+        "writes": "可以。每个工具都能单独设置：先询问你、始终允许，或者禁止。",
+        "phone": "手机应用可以使用在网页或桌面应用中添加的连接器。"
+      },
       "grok": {
         "name": "Grok",
-        "steps": "在 grok.com 打开 Connectors → New connector → Custom。粘贴服务器地址，按提示登录 noergo。Grok 在聊天和语音模式下都会使用连接器。"
+        "where": "grok.com",
+        "action": "打开 Grok 连接器",
+        "steps": "点 New Connector，选择 Custom，粘贴服务器地址，再按 Grok 的提示登录 noergo。",
+        "plans": "Grok 的文档说连接器对所有 Grok 用户开放，但没有说明自定义连接器是否在所有方案中都可用。在 Business 和 Enterprise 上由管理员添加。",
+        "writes": "Grok 说它的连接器可以回写。文档没有说明它写入前是否会先问你。"
       },
       "chatgpt": {
         "name": "ChatGPT",
-        "steps": "在 chatgpt.com 打开开发者模式（设置 → 应用），用服务器地址和 OAuth 登录创建一个应用。写入需要 Business、Enterprise 或 Edu 工作区；在 Pro 上 ChatGPT 只能搜索和读取。文档没有说明语音模式会调用应用；在聊天里语音输入可以。"
-      },
-      "claude": {
-        "name": "Claude",
-        "steps": "在 claude.ai 打开 设置 → 连接器 → 添加自定义连接器。粘贴服务器地址，按提示登录 noergo。"
+        "where": "chatgpt.com，在浏览器中",
+        "action": "打开 ChatGPT 插件",
+        "steps": "点 +，再点 Add custom MCP server。名称填 noergo，在 Connection 中粘贴服务器地址，选择 OAuth，接受风险提示，然后点 Create as a plugin。现在不再需要开发者模式。",
+        "plans": "Business、Enterprise 和 Edu 工作区。在 Business 上只有管理员和所有者能添加；在 Enterprise 和 Edu 上，由管理员授权的人添加。Pro 也能添加，但只能搜索和读取。OpenAI 的帮助文档没有提到 Free、Go 或 Plus。",
+        "writes": "仅限 Business、Enterprise 和 Edu；在 Pro 上只读。默认情况下，ChatGPT 每次写入前都会请你确认。",
+        "phone": "只能在网页上添加。OpenAI 没有说明添加后能否在手机应用或语音中使用。"
       },
       "claudeCode": {
         "name": "Claude Code",
-        "steps": "运行：claude mcp add --transport http noergo {url}，然后用 /mcp 登录。"
+        "where": "在终端中",
+        "steps": "运行这条命令，然后在 Claude Code 中输入 /mcp 登录 noergo。用同一个 Claude 账号时，你在 claude.ai 添加的连接器也会出现在这里。",
+        "writes": "可以，需要你批准。"
       },
-      "cursor": {
-        "name": "Cursor 和其他 MCP 客户端",
-        "steps": "添加一个远程 MCP 服务器（Streamable HTTP），填入服务器地址。不能通过 OAuth 登录的客户端可以使用下面的个人令牌，以 Authorization: Bearer 发送。"
+      "grokBuild": {
+        "name": "Grok Build（原 Cursor）",
+        "where": "桌面应用",
+        "action": "添加到 Grok Build",
+        "steps": "链接会打开 Grok Build 来安装 noergo，按提示登录 noergo 即可。不用链接的话，把这段配置放进 ~/.cursor/mcp.json。",
+        "config": "mcp.json",
+        "writes": "可以。默认情况下，Grok Build 使用工具前会先请你批准。"
+      },
+      "vscode": {
+        "name": "VS Code（GitHub Copilot）",
+        "where": "编辑器",
+        "action": "添加到 VS Code",
+        "steps": "链接会在 VS Code 中打开 noergo 的详情，你核对之后再安装。按提示登录 noergo。"
+      },
+      "antigravity": {
+        "name": "Antigravity CLI",
+        "where": "在终端中",
+        "steps": "运行这条命令，Antigravity 会自己完成 noergo 的登录。从 2026 年 6 月起，Google AI Pro、Ultra 和免费账号改用它来代替 Gemini CLI。"
+      },
+      "gemini": {
+        "name": "Gemini",
+        "where": "gemini.google.com",
+        "action": "打开 Gemini",
+        "steps": "进入 Settings → Connected Apps，在 Custom apps 下点 Add a custom app，粘贴服务器地址，再点 Next。",
+        "plans": "需要个人账号，年满 18 岁，身在美国，使用英语，并开启 History。Google 没有说明哪些方案包含这项功能。",
+        "writes": "可以。每次写入都需要你手动确认。",
+        "phone": "只能在网页上添加；添加之后，Gemini 手机应用也能使用。"
+      },
+      "other": {
+        "name": "其他 MCP 客户端",
+        "where": "Streamable HTTP",
+        "steps": "在服务器地址上添加一个远程服务器，传输方式选 Streamable HTTP。支持 OAuth 的客户端会自己登录。不支持的，就把本页的个人令牌以 Authorization: Bearer 发送。"
+      }
+    },
+    "promptsTitle": "然后说",
+    "promptsLead": "复制一句，或者用你自己的话说。",
+    "prompts": {
+      "map": {
+        "text": "在这里为一次不赶时间的海岸旅行做一张思维导图。",
+        "hint": "先在 noergo 里打开一个想法的导图。“这里”指的就是这张导图，智能体写下的点子会随即出现在上面。"
+      },
+      "sort": {
+        "text": "把我 noergo 收件箱里的笔记按主题整理到不同的想法里。",
+        "hint": "智能体会创建需要的想法，并把每条笔记移到其中一个里。"
+      },
+      "ask": {
+        "text": "我在 noergo 里关于海岸旅行写过什么？",
+        "hint": "这一句只读取，所以在助手只能读取的地方也能用。"
       }
     },
     "signInToManage": "登录后可查看已连接的智能体和个人令牌。",
@@ -504,6 +571,8 @@
     "createdAt": "创建于 {date}",
     "lastUsed": "最近使用于 {date}",
     "neverUsed": "尚未使用",
+    "firstWrite": "首次写入于 {date}",
+    "notWritten": "尚未写入",
     "readOnlyBadge": "只读",
     "disconnect": "断开",
     "disconnectConfirm": "断开 {name}？它会在一分钟内失去访问权限。",
