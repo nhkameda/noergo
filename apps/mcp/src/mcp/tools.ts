@@ -28,6 +28,7 @@ import {
 } from '@noergo/core';
 import { BOARD_ICON_MAX, BOARD_ICONS } from '@noergo/core/board-icons';
 import { LIMITS } from '@noergo/core/limits';
+import { noteAgentWrite } from '@noergo/core/milestones';
 import { levelFolds, thoughtTree, type LaneTree } from '@noergo/core/tree';
 import { z } from 'zod';
 import { PUBLIC_URL } from '../env';
@@ -170,6 +171,7 @@ async function apply(p: AgentPrincipal, ops: Op[]) {
   });
   const r = await executeAtomic(execCtx(p), envelopes);
   if (!r.ok) throw new DomainError(r.outcome.error.code, ops.length > 1 ? `change ${r.index + 1} of ${ops.length}: ${r.outcome.error.message}` : r.outcome.error.message, r.outcome.error.details);
+  if (r.outcomes.some((o) => o.seq !== null)) void noteAgentWrite(p);
   return r.outcomes;
 }
 

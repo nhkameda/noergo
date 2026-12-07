@@ -1,5 +1,6 @@
 import { batchSchema, executeOps, rateLimit, userContext } from '@noergo/core';
 import { NextResponse } from 'next/server';
+import { noteFirstChange } from '@noergo/core/milestones';
 import { apiError, apiFailure, apiUser } from '@/lib/api';
 import { readBoundedText } from '@/lib/bounded-body';
 
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
   try {
     const { workspaceId, actorId } = await userContext(user.id);
     const results = await executeOps({ workspaceId, actorId, actorKind: 'user' }, batch.data.ops);
+    if (results.some((r) => r.status === 'applied' && r.seq !== null)) void noteFirstChange(user.id);
     return NextResponse.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return apiFailure(err, 'POST /api/ops');

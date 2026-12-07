@@ -130,7 +130,9 @@ flowchart LR
 | TB10 administrator ↔ web administration | session cookie as in TB1, plus `role = 'admin'`, not blocked, and an e-mail in the current `NOERGO_ADMIN_EMAILS`, checked on every page and action and again in the writing transaction | account state, agent access, revocations, sign-up policy and list, quota | 404 for everyone else, zod on the settings patch, Next.js Origin check on server actions, `audit_log` in the same transaction, no note content and no deletion |
 
 **Personal data.** Collected: email, name, avatar URL, locale, signup country,
-terms version and acceptance time, IP addresses (rate limiting and security events),
+the label of the site's link the account was created from (`signup_ref`), usage milestones
+(when the person first changed something, the last day they opened the app, when each
+agent connection or token first wrote; never what was done), terms version and acceptance time, IP addresses (rate limiting and security events),
 note content, attachments, agent connection metadata (client name, redirect host, last
 use), account state set by an administrator (blocked since, agents enabled) and the
 administrators' actions (`audit_log`). Not collected: passwords, identity-provider OAuth
