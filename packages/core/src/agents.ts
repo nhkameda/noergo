@@ -56,6 +56,8 @@ export interface TokenDto {
   readOnly: boolean;
   createdAt: string;
   lastUsedAt: string | null;
+  /** When an agent first wrote with it; null while it has only read. */
+  firstWriteAt: string | null;
   expiresAt: string | null;
 }
 
@@ -66,6 +68,8 @@ export interface ConnectionDto {
   readOnly: boolean;
   createdAt: string;
   lastUsedAt: string | null;
+  /** When the agent first wrote through it; null while it has only read. */
+  firstWriteAt: string | null;
 }
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
@@ -84,7 +88,7 @@ export async function createApiToken(userId: string, input: { name: string; read
     .values({ user_id: userId, workspace_id: workspaceId, name, prefix: token.slice(0, 12), token_hash: hashToken(token), read_only: input.readOnly, scopes: input.readOnly ? ['notes:read'] : ['notes:read', 'notes:write'] })
     .returning(['id', 'name', 'prefix', 'read_only', 'created_at', 'last_used_at', 'expires_at'])
     .executeTakeFirstOrThrow();
-  return { token, info: { id: row.id, name: row.name, prefix: row.prefix, readOnly: row.read_only, createdAt: iso(row.created_at)!, lastUsedAt: null, expiresAt: iso(row.expires_at) } };
+  return { token, info: { id: row.id, name: row.name, prefix: row.prefix, readOnly: row.read_only, createdAt: iso(row.created_at)!, lastUsedAt: null, firstWriteAt: null, expiresAt: iso(row.expires_at) } };
 }
 
 /** The principal behind a personal token, or null when it is unknown, revoked, expired or its owner is gone or blocked. */
@@ -187,12 +191,12 @@ export async function endConnectionOfGrant(grantId: string, db: Db = getDb()): P
 
 export async function listAgentAccess(userId: string, db: Db = getDb()): Promise<{ connections: ConnectionDto[]; tokens: TokenDto[] }> {
   const [connections, tokens] = await Promise.all([
-    db.selectFrom('agent_connections').selectAll().where('user_id', '=', userId).where('revoked_at', 'is', null).orderBy('created_at', 'desc').execute(),
-    db.selectFrom('api_tokens').select(['id', 'name', 'prefix', 'read_only', 'created_at', 'last_used_at', 'expires_at']).where('user_id', '=', userId).where('revoked_at', 'is', null).orderBy('created_at', 'desc').execute(),
+    db.selectFrom('agent_connections').select(['id', 'client_name', 'redirect_host', 'read_only', 'created_at', 'last_used_at', 'first_write_at']).where('user_id', '=', userId).where('revoked_at', 'is', null).orderBy('created_at', 'desc').execute(),
+    db.selectFrom('api_tokens').select(['id', 'name', 'prefix', 'read_only', 'created_at', 'last_used_at', 'first_write_at', 'expires_at']).where('user_id', '=', userId).where('revoked_at', 'is', null).orderBy('created_at', 'desc').execute(),
   ]);
   return {
-    connections: connections.map((c) => ({ id: c.id, clientName: c.client_name, redirectHost: c.redirect_host, readOnly: c.read_only, createdAt: iso(c.created_at)!, lastUsedAt: iso(c.last_used_at) })),
-    tokens: tokens.map((t) => ({ id: t.id, name: t.name, prefix: t.prefix, readOnly: t.read_only, createdAt: iso(t.created_at)!, lastUsedAt: iso(t.last_used_at), expiresAt: iso(t.expires_at) })),
+    connections: connections.map((c) => ({ id: c.id, clientName: c.client_name, redirectHost: c.redirect_host, readOnly: c.read_only, createdAt: iso(c.created_at)!, lastUsedAt: iso(c.last_used_at), firstWriteAt: iso(c.first_write_at) })),
+    tokens: tokens.map((t) => ({ id: t.id, name: t.name, prefix: t.prefix, readOnly: t.read_only, createdAt: iso(t.created_at)!, lastUsedAt: iso(t.last_used_at), firstWriteAt: iso(t.first_write_at), expiresAt: iso(t.expires_at) })),
   };
 }
 

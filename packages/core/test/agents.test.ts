@@ -16,6 +16,7 @@ import {
 } from '../src/agents';
 import { newId } from '../src/ids';
 import { signInternal, verifyInternal } from '../src/internal-auth';
+import { noteAgentWrite } from '../src/milestones';
 import { executeAtomic, executeOps } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { changesSince, linkBetween, nodeKindOf, outline, thoughtDetail } from '../src/read';
@@ -149,6 +150,28 @@ describe.skipIf(!testDb)('agents', () => {
       expect((await listAgentAccess(a.userId, app)).connections).toEqual([]);
       // Twice is nothing.
       expect(await endConnectionOfGrant(grantId, app)).toBeNull();
+    });
+  });
+
+  describe('the list on the Agents page', () => {
+    it('tells, per connection and per token, whether and when it first wrote', async () => {
+      const { app } = pools();
+      const a = await newAccount();
+      const { connectionId } = await recordConnection({ userId: a.userId, clientId: 'dcr_w', grantId: `grant-${newId()}`, clientName: 'Claude', redirectHost: 'claude.ai', scopes: ['notes:read', 'notes:write'], readOnly: false }, app);
+      const { info } = await createApiToken(a.userId, { name: 'Script', readOnly: false }, app);
+      expect(info.firstWriteAt).toBeNull();
+      const before = await listAgentAccess(a.userId, app);
+      expect(before.connections).toEqual([expect.objectContaining({ id: connectionId, firstWriteAt: null })]);
+      expect(before.tokens).toEqual([expect.objectContaining({ id: info.id, firstWriteAt: null })]);
+
+      const started = Date.now() - 1000;
+      await noteAgentWrite({ kind: 'agent', id: connectionId }, app);
+      await noteAgentWrite({ kind: 'token', id: info.id }, app);
+      const after = await listAgentAccess(a.userId, app);
+      for (const wrote of [after.connections[0]!.firstWriteAt, after.tokens[0]!.firstWriteAt]) {
+        expect(wrote).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+        expect(new Date(wrote!).getTime()).toBeGreaterThanOrEqual(started);
+      }
     });
   });
 
