@@ -16,6 +16,10 @@ export interface InteractionView {
 }
 
 const UID = /^[A-Za-z0-9_-]{10,64}$/;
+/** Scopes of the protocol, not of noergo: given whenever a client asks. They open nothing by themselves. */
+const PROTOCOL_SCOPES = ['openid', 'offline_access'];
+/** Scopes refused in one grant: a request can name any number of them, the grant is stored. */
+const REFUSED_SCOPES = 16;
 
 /**
  * The internal side of the consent page (apps/web /oauth/interaction/[uid]). web calls it
@@ -82,16 +86,20 @@ export async function interactionBridge(provider: Provider, req: IncomingMessage
     const readOnly = input.readOnly === true || !(requested.length === 0 || requested.includes('notes:write'));
     const scopes = readOnly ? ['notes:read'] : ['notes:read', 'notes:write'];
 
-    // The provider compares the grant with the request on resume: what was asked for and
-    // not given is rejected explicitly, or it shows the consent page again.
+    // The provider compares the grant with the request on resume: every scope asked for is
+    // answered here, given or refused, or it shows the consent page again, and again after
+    // each Allow. Claude and ChatGPT ask for all the provider announces, and it announces
+    // `openid` by itself. That one has to be given when asked for (refused, the provider
+    // answers access_denied); the ID token it brings carries the account's id and nothing
+    // else (`claims` in provider.ts).
     const grant = new provider.Grant({ accountId: userId, clientId: client.clientId });
     grant.addResourceScope(MCP_RESOURCE, scopes.join(' '));
-    grant.addOIDCScope([...scopes, ...(requested.includes('offline_access') ? ['offline_access'] : [])].join(' '));
-    const refused = SCOPES.filter((s) => requested.includes(s) && !scopes.includes(s));
-    if (refused.length > 0) {
-      grant.rejectResourceScope(MCP_RESOURCE, refused.join(' '));
-      grant.rejectOIDCScope(refused.join(' '));
-    }
+    const given = [...scopes, ...PROTOCOL_SCOPES.filter((s) => requested.includes(s))];
+    grant.addOIDCScope(given.join(' '));
+    const refused = [...new Set(requested)].filter((s) => !given.includes(s)).slice(0, REFUSED_SCOPES);
+    if (refused.length > 0) grant.rejectOIDCScope(refused.join(' '));
+    const refusedHere = SCOPES.filter((s) => refused.includes(s));
+    if (refusedHere.length > 0) grant.rejectResourceScope(MCP_RESOURCE, refusedHere.join(' '));
     const grantId = await grant.save();
     await recordConnection({ userId, clientId: client.clientId, grantId, clientName: client.clientName ?? redirectHost, redirectHost, scopes, readOnly });
     const location = await provider.interactionResult(req, res, { login: { accountId: userId }, consent: { grantId } }, { mergeWithLastSubmission: false });

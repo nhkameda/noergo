@@ -49,7 +49,7 @@ type Tokens = { access_token: string; refresh_token: string; scope: string; toke
  * matches), send the person to authorize, and trade the code for tokens. The person answers
  * on the consent page, in the browser where they are signed in.
  */
-async function connectAgent(page: Page, agent: APIRequestContext, name: string, { readOnly = false } = {}) {
+async function connectAgent(page: Page, agent: APIRequestContext, name: string, { readOnly = false, scope = 'notes:read notes:write' } = {}) {
   const reg = await agent.post('/oauth/register', {
     data: { client_name: name, redirect_uris: ['http://127.0.0.1/callback'], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' },
   });
@@ -69,7 +69,7 @@ async function connectAgent(page: Page, agent: APIRequestContext, name: string, 
       client_id: client.client_id,
       response_type: 'code',
       redirect_uri: redirect,
-      scope: 'notes:read notes:write',
+      scope,
       resource: RESOURCE,
       state,
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -86,7 +86,7 @@ async function connectAgent(page: Page, agent: APIRequestContext, name: string, 
   listener.close();
   expect(back.searchParams.get('state')).toBe(state);
   const code = back.searchParams.get('code')!;
-  expect(code).toBeTruthy();
+  expect(code, back.search).toBeTruthy();
 
   const exchanged = await agent.post('/oauth/token', {
     form: { grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier, resource: RESOURCE },
@@ -290,5 +290,36 @@ test('with the map open, what an agent writes appears on it at once, marked as t
   // The marks fade; the ideas stay.
   await expect(page.getByRole('status').filter({ hasText: 'Script is writing…' })).toHaveCount(0, { timeout: 10_000 });
   await expect(page.locator('.w-map__node', { hasText: 'Paraty' })).toBeVisible();
+  await agent.dispose();
+});
+
+// Claude and ChatGPT read scopes_supported from the authorization server's metadata and ask
+// for all of it: offline_access, and openid, which the provider announces by itself. A scope
+// the consent left unanswered made the provider show the consent page again after every
+// Allow, so the code never reached the client.
+test('a client that asks for every scope the server announces connects on the first Allow', async ({ page, playwright }) => {
+  await signIn(page, freshUser('scopes'));
+  const agent = await playwright.request.newContext({ baseURL: BASE });
+  const as = await (await agent.get('/.well-known/oauth-authorization-server')).json();
+  expect(as.scopes_supported).toEqual(expect.arrayContaining(['openid', 'offline_access', 'notes:read', 'notes:write']));
+
+  const all = await connectAgent(page, agent, 'Asks For All', { scope: (as.scopes_supported as string[]).join(' ') });
+  // The access token is for the MCP resource: its scope is what it may do there.
+  expect(all.tokens.scope.split(' ').sort()).toEqual(['notes:read', 'notes:write']);
+  // openid brings an ID token: it says which account, by its id, and nothing about the person.
+  const claims = JSON.parse(Buffer.from((all.tokens as Tokens & { id_token: string }).id_token.split('.')[1]!, 'base64url').toString()) as Record<string, unknown>;
+  expect(claims.sub).toMatch(/^[0-9a-f-]{36}$/);
+  expect(Object.keys(claims).filter((k) => !['sub', 'iss', 'aud', 'exp', 'iat', 'at_hash', 'auth_time', 'sid', 'nonce'].includes(k))).toEqual([]);
+  expect((await rpc(agent, all.tokens.access_token, 'tools/list')).status()).toBe(200);
+  expect((await all.refresh(all.tokens.refresh_token)).status()).toBe(200);
+
+  // Read only, with a scope nobody knows in the request as well.
+  const reader = await connectAgent(page, agent, 'Asks And Reads', { scope: 'openid profile notes:read notes:write', readOnly: true });
+  expect(reader.tokens.scope).toBe('notes:read');
+
+  // One connection for each Allow, no more.
+  await page.goto('/en/agents');
+  const connected = page.locator('section', { has: page.getByRole('heading', { name: 'Connected agents' }) });
+  await expect(connected.getByRole('listitem')).toHaveCount(2);
   await agent.dispose();
 });
