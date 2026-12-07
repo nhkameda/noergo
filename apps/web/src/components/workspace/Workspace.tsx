@@ -68,7 +68,7 @@ export interface SharedView {
   signedIn: boolean;
   /** Back here once signed in, to edit. */
   signInHref: string;
-  /** The visitor's own workspace, or where to start one. */
+  /** The visitor's own workspace, or where to start one (the app, by way of sign-in). */
   appHref: string;
 }
 
@@ -192,9 +192,19 @@ export function Workspace({
     setMapLane(null);
   }, [mapLane]);
 
+  const isShared = !!shared;
+  // The signup label (?ref=…) did its work on the server when the page was asked for: it
+  // leaves the address bar, and nothing else of the URL does (a map's #map= stays).
+  useEffect(() => {
+    if (isShared) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('ref')) return;
+    url.searchParams.delete('ref');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [isShared]);
+
   // "Open a mind map", the first of the first steps, is done once any map has been open here.
   const mapId = map?.id;
-  const isShared = !!shared;
   useEffect(() => {
     if (!mapId || isShared) return;
     const opened = firstStepsPrefs(userId).mapOpened;
@@ -595,7 +605,8 @@ export function Workspace({
 
 /**
  * Where the account menu sits, on a shared link: what the link allows, and the way to the
- * visitor's own noergo (or to sign in, on an edit link opened without a session).
+ * visitor's own noergo (or to sign in, on an edit link opened without a session). For a
+ * visitor without a session "Create yours" is the primary button: it leads to sign-in.
  */
 function SharedBar({ shared }: { shared: SharedView }) {
   const t = useTranslations('app.shared');
@@ -611,7 +622,7 @@ function SharedBar({ shared }: { shared: SharedView }) {
           {t('signInToEdit')}
         </a>
       ) : (
-        <a className="nr-btn nr-btn--sm nr-btn--fantasma" href={shared.appHref}>
+        <a className={`nr-btn nr-btn--sm ${shared.signedIn ? 'nr-btn--fantasma' : 'nr-btn--primario'}`} href={shared.appHref}>
           {shared.signedIn ? t('openMine') : t('makeYours')}
         </a>
       )}

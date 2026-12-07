@@ -39,15 +39,20 @@ export default async function SharedPage({ params }: { params: Params }) {
   const userId = (await auth())?.user?.id ?? null;
   const here = getPathname({ href: `/s/${token}`, locale });
   const signInHref = getPathname({ href: { pathname: '/signin', query: { callbackUrl: here } }, locale });
-  const appHref = userId ? getPathname({ href: '/app', locale }) : home;
+  const app = getPathname({ href: '/app', locale });
+  // A visitor who wants their own goes to the app, which sends them to sign in; the label
+  // rides along in callbackUrl and is written on the new account (recordSignupRef). The logo
+  // still takes a visitor to the site.
+  const appHref = userId ? app : getPathname({ href: { pathname: '/app', query: { ref: 'shared' } }, locale });
+  const homeHref = userId ? app : home;
 
   return (
     <Workspace
       key={`${link.id}:${userId ?? ''}`}
       userId={`shared:${link.id}`}
       signInHref={signInHref}
-      homeHref={appHref}
-      agentsHref={appHref}
+      homeHref={homeHref}
+      agentsHref={homeHref}
       sourceUrl={SOURCE_URL}
       shared={{ token, kind: link.kind, boardId: link.targetId, access: link.access, canEdit: link.access === 'edit' && !!userId, signedIn: !!userId, signInHref, appHref }}
     />
