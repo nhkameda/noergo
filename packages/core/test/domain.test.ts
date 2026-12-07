@@ -1,6 +1,8 @@
 import { diff_match_patch } from 'diff-match-patch';
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
-import { sql, withWorkspace } from '../src/db';
+import { sql, withWorkspace, type Database } from '../src/db';
 import { newId } from '../src/ids';
 import { executeOps, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
@@ -307,6 +309,39 @@ describe.skipIf(!testDb)('database', () => {
       expect((await search(a.workspaceId, 'orcamento', {}, pools().app)).map((h) => h.title)).toContain('Plano de ação');
       expect((await search(a.workspaceId, '发布', {}, pools().app)).map((h) => h.title)).toEqual(['会议记录']);
       expect(await search(a.workspaceId, '%', {}, pools().app)).toEqual([]);
+    });
+
+    it('runs the searches of one workspace one at a time, so they cannot hold the whole pool', async () => {
+      const a = await newAccount();
+      const b = await newAccount();
+      // A pool that counts the connections checked out at once.
+      const pool = new pg.Pool({ connectionString: testDb!.appUrl, max: 10 });
+      // Connected beforehand, so that what overlaps is the searches, not the handshakes.
+      for (const c of await Promise.all(Array.from({ length: 8 }, () => pool.connect()))) c.release();
+      let out = 0;
+      let most = 0;
+      pool.on('acquire', () => (most = Math.max(most, ++out)));
+      pool.on('release', () => out--);
+      const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+      try {
+        // Two letters: the substring match, which reads every body of the workspace.
+        const alone = await search(a.workspaceId, 'zq', {}, db);
+        most = 0;
+        const together = await Promise.all(Array.from({ length: 8 }, () => search(a.workspaceId, 'zq', {}, db)));
+        expect(together).toEqual(Array(8).fill(alone));
+        expect(most).toBe(1);
+
+        // Another workspace does not wait for this one.
+        most = 0;
+        await Promise.all([search(a.workspaceId, 'zq', {}, db), search(b.workspaceId, 'zq', {}, db)]);
+        expect(most).toBe(2);
+
+        // One runs and 16 wait; the rest are refused rather than queued.
+        const many = await Promise.allSettled(Array.from({ length: 20 }, () => search(a.workspaceId, 'zq', {}, db)));
+        expect(many.map((r) => (r.status === 'rejected' ? (r.reason as { code: string }).code : 'ok'))).toEqual([...Array(17).fill('ok'), ...Array(3).fill('rate_limited')]);
+      } finally {
+        await db.destroy();
+      }
     });
   });
 
