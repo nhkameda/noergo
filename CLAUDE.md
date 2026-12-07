@@ -176,6 +176,11 @@ you can derive; these you cannot. Break one only with a reason written in the co
   `instanceSettings()`. `null` in a column means "inherit". The `settings` row is updated
   only by `noergo_app` (INSERT/DELETE revoked, and UPDATE from `noergo_jobs`): tests reset
   it with the app pool.
+- Usage milestones (`milestones.ts`, the funnel of the admin) keep the first time of each
+  step and the last day seen, never what was done, and there is no analytics and no cookie
+  for it: the signup label of the site's links (`?ref=hero`) travels inside `callbackUrl`
+  and is written once, on an account under 30 minutes old. Days are UTC. The funnel
+  returns numbers only, never an e-mail, a name or an id.
 - A blocked account is refused in `signInFederated` (before any write), `sessionState`,
   `principalFromToken`, `principalFromGrant`, `agentAccessAllowed` and the provider's
   `findAccount` (so refresh fails too). Blocking bumps `session_epoch`; tokens and
