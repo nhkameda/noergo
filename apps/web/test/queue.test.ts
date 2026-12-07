@@ -157,8 +157,8 @@ describe('the age of a queued op', () => {
     expect(c.getState().notices).toEqual([]);
   });
 
-  it('an op queued longer ago than its receipt lives, less a day, is not sent: a body edit is kept in a copy, the rest counted in one notice', async () => {
-    const server = new FakeServer({ [NOTE]: 'Notes' });
+  it('an op queued longer ago than its receipt lives, less a day, is not sent: a body edit is kept in a copy, a create still goes, the rest is counted in one notice', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes', [OTHER]: 'Next' });
     fakeBrowser(server);
     idb.set('snap:u1', { v: 1, snapshot: server.snapshot() });
     const now = Date.now();
@@ -169,17 +169,19 @@ describe('the age of a queued op', () => {
       quiet: true,
       at: now - 31 * DAY,
     };
-    idb.set('queue:u1', [{ ...stored(1), at: now - 31 * DAY }, edit, { ...stored(2), at: now - 29.5 * DAY }, { ...stored(3), at: now - 28 * DAY }, { ...stored(4), at: now - 3_600_000 }]);
+    const rename = (n: number, age: number): Pending => ({ opId: id(70 + n), op: { type: 'note.update', id: OTHER, baseVersion: 1, title: `Renamed ${n}` }, at: now - age });
+    idb.set('queue:u1', [{ ...stored(1), at: now - 31 * DAY }, edit, rename(1, 31 * DAY), rename(2, 29.5 * DAY), { ...stored(3), at: now - 28 * DAY }, { ...stored(4), at: now - 3_600_000 }]);
     // Typed long ago and sent then, or not: the server cannot tell any more, and the note changed since.
     server.write(NOTE, 'Notes, rewritten since');
 
     const c = await tab();
-    await until(() => c.getState().unsynced === 0 && server.notes.size === 4, 'what is young enough, and the copy, on the server');
-    // The two ops older than 29 days never went out; the ones younger did.
-    expect(server.received.slice(0, 2)).toEqual([id(53), id(54)]);
-    expect(server.received).not.toContain(id(51));
-    expect(server.received).not.toContain(id(52));
+    await until(() => c.getState().unsynced === 0 && server.notes.size === 6, 'the creates, and the copy, on the server');
+    // The edit and the two renames older than 29 days never went out. The create as old as them did:
+    // had it gone before, its id would be refused, and what was captured offline is not thrown away.
+    expect(server.received.slice(0, 3)).toEqual([id(51), id(53), id(54)]);
     expect(server.received).not.toContain(id(60));
+    expect(server.received).not.toContain(id(71));
+    expect(server.received).not.toContain(id(72));
     expect(server.body(NOTE)).toBe('Notes, rewritten since');
     const copy = [...server.notes.values()].find((n) => n.title === 'First (offline copy)')!;
     expect(copy.body).toBe('Notes typed long ago');
