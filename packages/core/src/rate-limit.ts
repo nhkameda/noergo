@@ -123,7 +123,7 @@ export function networkKey(address: string | null | undefined): string {
 /** The eight 16-bit groups of a valid IPv6 address. */
 function hextets(address: string): number[] {
   let text = address;
-  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  const v4 = /(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
   if (v4) {
     const [b1, b2, b3, b4] = v4.slice(1).map(Number) as [number, number, number, number];
     text = `${text.slice(0, v4.index)}${((b1 << 8) | b2).toString(16)}:${((b3 << 8) | b4).toString(16)}`;
