@@ -4,6 +4,7 @@ import { linkDto, noteDto } from '../dto';
 import { newId } from '../ids';
 import { LIMITS } from '../limits';
 import type { ChangeEffect, OpCtx } from './apply';
+import { maybeRevision } from './revision';
 
 /**
  * [[Title]], [[Title|alias]] and [[note:<uuid>]] in a note body become links with origin
@@ -221,6 +222,8 @@ export async function propagateRename(tx: Tx, ctx: OpCtx, note: Note, oldTitle: 
   for (const src of sources) {
     const body = renameInBody(src.body, oldTitle, note.title);
     if (body === src.body) continue;
+    // A write to its text like any other: an agent's rename leaves each one its revision.
+    await maybeRevision(tx, ctx, src);
     const row = await tx
       .updateTable('notes')
       .set({ body, updated_by: ctx.actorId, updated_at: new Date(), version: src.version + 1 })

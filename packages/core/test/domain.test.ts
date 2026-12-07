@@ -8,6 +8,7 @@ import type { ChangeEffect } from '../src/ops/apply';
 import { executeOps, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { readFile, storeImage } from '../src/files';
+import { createApiToken, principalFromToken } from '../src/agents';
 import { excerptOf } from '../src/dto';
 import { LIMITS } from '../src/limits';
 import { activity, changesSince, getNote, search, snapshot, thoughtDetail } from '../src/read';
@@ -376,6 +377,35 @@ describe.skipIf(!testDb)('database', () => {
       await run(agent, { type: 'note.update', id: note.id, appendText: 'by agent' });
       const revs = await withWorkspace(a.workspaceId, (tx) => tx.selectFrom('note_revisions').select(['version', 'body']).where('note_id', '=', note.id).execute(), { db: pools().app });
       expect(revs).toEqual([{ version: note.version, body: note.body }]);
+    });
+
+    it('keeps a revision of each note a rename rewrites, by the same rule: always for an agent, by the window for a person', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const lane = (await snapshot(a.workspaceId, app)).lanes[0]!.id;
+      const { token } = await createApiToken(a.userId, { name: 'script', readOnly: false }, app);
+      const agent = { workspaceId: a.workspaceId, actorId: (await principalFromToken(token, app))!.actorId, actorKind: 'token' as const };
+      const [target, src] = [newId(), newId()];
+      await run(a.ctx, { type: 'note.create', id: target, laneId: lane, title: 'Target' }, { type: 'note.create', id: src, laneId: lane, title: 'Source', body: 'see [[Target]]' });
+      const revisions = () =>
+        withWorkspace(a.workspaceId, (tx) => tx.selectFrom('note_revisions').select(['version', 'body', 'actor_id']).where('note_id', '=', src).orderBy('version').execute(), { db: app });
+      const source = async () => (await getNote(a.workspaceId, src, app)).note;
+
+      // The person renames: the note is theirs and was written within the window, so none.
+      const v1 = (await source()).version;
+      await run(a.ctx, { type: 'note.update', id: target, title: 'Goal' });
+      expect(await source()).toMatchObject({ body: 'see [[Goal]]', version: v1 + 1 });
+      expect(await revisions()).toEqual([]);
+
+      // An agent renames: the note it rewrites keeps the person's text from before.
+      await run(agent, { type: 'note.update', id: target, title: 'Aim' });
+      expect(await source()).toMatchObject({ body: 'see [[Aim]]', version: v1 + 2 });
+      expect(await revisions()).toEqual([{ version: v1 + 1, body: 'see [[Goal]]', actor_id: a.ctx.actorId }]);
+
+      // The person renames over the agent's text: someone else wrote it last, so one is cut.
+      await run(a.ctx, { type: 'note.update', id: target, title: 'End' });
+      expect((await source()).body).toBe('see [[End]]');
+      expect((await revisions()).at(-1)).toEqual({ version: v1 + 2, body: 'see [[Aim]]', actor_id: agent.actorId });
     });
   });
 
