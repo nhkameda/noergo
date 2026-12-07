@@ -4,7 +4,7 @@ import type { OpOutcome } from '@noergo/core/ops/execute';
 import { opSchema, type Op } from '@noergo/core/ops/schema';
 import type { ChangeRow, NoteDetail, SearchHit, Snapshot } from '@noergo/core/read';
 import { createStore, del, get, keys, set, type UseStore } from 'idb-keyval';
-import { applyEffects, fromSnapshot, toSnapshot, withFolds, withFullNote, withPending, type Data, type Pending } from './model';
+import { applyEffects, fromSnapshot, mergeQueues, toSnapshot, withFolds, withFullNote, withPending, type Data, type Pending } from './model';
 
 /**
  * The browser side of the sync protocol (docs/architecture.md, "Live sync"):
@@ -17,6 +17,10 @@ import { applyEffects, fromSnapshot, toSnapshot, withFolds, withFullNote, withPe
  * stored receipt, so a retry never applies twice. Pending ops and the last confirmed
  * state are kept in IndexedDB per user: the board opens instantly and survives being
  * offline. Signing out clears it; a session that ends by itself keeps the pending ops.
+ *
+ * Each tab keeps its pending ops under its own key (`queue:<user>:<tab>`), with a Web Lock
+ * of that name held while it runs: tabs never overwrite each other's, and a tab that boots
+ * takes over the queues whose lock is free, the ones a closed or crashed tab left.
  */
 
 export type Connection = 'loading' | 'live' | 'connecting' | 'offline';
@@ -109,6 +113,10 @@ export class WorkspaceStore {
   private cursor: string | null = null;
   /** On a link that only shows, what the visitor folded or opened: their own look, never sent. */
   private folds = new Map<string, boolean>();
+  /** This page's own name among the tabs of this browser. */
+  private readonly tab = newId();
+  /** Lets go of this tab's lock (held from boot until stop). */
+  private unlock: (() => void) | null = null;
 
   constructor(
     private readonly userId: string,
@@ -173,6 +181,9 @@ export class WorkspaceStore {
     this.timers.clear();
     if (this.cacheTimer) clearTimeout(this.cacheTimer);
     this.cacheTimer = null;
+    // A stopped store sends nothing more: the next one to boot (in this page or another) takes its queue.
+    this.unlock?.();
+    this.unlock = null;
   }
 
   private later(fn: () => void, ms: number) {
@@ -184,21 +195,73 @@ export class WorkspaceStore {
   }
 
   private async boot() {
-    this.idb = this.source.cache ? openCache() : null;
-    if (this.idb) {
+    const idb = this.source.cache ? openCache() : null;
+    if (idb) {
       try {
+        // Held before this tab's key is first written, so no other tab takes it for a closed one's.
+        await this.lockTab();
+        const all = (await keys(idb)).map(String);
         // One person's notes must not linger for the next person on this browser.
-        for (const k of await keys<string>(this.idb)) if (!String(k).endsWith(`:${this.userId}`)) await del(k, this.idb);
-        const [snap, queue] = await Promise.all([get<{ v: number; snapshot: Snapshot }>(`snap:${this.userId}`, this.idb), get<Pending[]>(`queue:${this.userId}`, this.idb)]);
+        for (const k of all) if (!ownKey(k, this.userId)) await del(k, idb);
+        const snap = await get<{ v: number; snapshot: Snapshot }>(`snap:${this.userId}`, idb);
+        if (!this.running) return;
+        this.idb = idb;
+        await this.adopt(idb, all);
         if (!this.running) return;
         if (snap?.v === CACHE_VERSION && !this.confirmed) this.confirmed = fromSnapshot(snap.snapshot);
-        if (Array.isArray(queue) && queue.length) this.pending = [...queue, ...this.pending.filter((p) => !queue.some((q) => q.opId === p.opId))];
         this.recompute();
       } catch {
         this.idb = null; // private browsing, quota: carry on without the cache
       }
     }
     await this.reload();
+  }
+
+  private get queueKey(): string {
+    return `queue:${this.userId}:${this.tab}`;
+  }
+
+  /**
+   * Holds this tab's lock until stop(); the browser lets it go when the page goes away, a
+   * crash included. Never refused: without Web Locks every queue is taken (see adopt).
+   */
+  private lockTab(): Promise<void> {
+    const locks = webLocks();
+    if (!locks || this.unlock) return Promise.resolve();
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    this.unlock = release;
+    return new Promise<void>((granted) => {
+      locks
+        .request(this.queueKey, () => {
+          granted();
+          return held;
+        })
+        .catch(() => granted());
+    });
+  }
+
+  /**
+   * Takes over what tabs that are gone left unsent: `queue:<user>` (written before each tab
+   * had its own) and every `queue:<user>:<tab>` whose lock no tab holds. A tab still open
+   * holds its lock and keeps its queue. Each queue is taken under its lock, so two tabs
+   * booting at once never both take it, and is written under this tab's key before it is
+   * deleted: a crash in between sends an op twice (its receipt answers) rather than never.
+   * Without Web Locks every queue is taken, an open tab's too: a double send is harmless.
+   */
+  private async adopt(idb: UseStore, all: readonly string[]) {
+    const legacy = `queue:${this.userId}`;
+    for (const k of all) {
+      if (k !== legacy && (!k.startsWith(`${legacy}:`) || k === this.queueKey)) continue;
+      await whileFree(k, async () => {
+        const queue = await get<Pending[]>(k, idb);
+        if (Array.isArray(queue) && queue.length) {
+          this.pending = mergeQueues(queue, this.pending);
+          await set(this.queueKey, this.pending, idb);
+        }
+        await del(k, idb);
+      });
+    }
   }
 
   /** Fetches a fresh snapshot, then follows the live stream from its seq. */
@@ -255,8 +318,14 @@ export class WorkspaceStore {
    * someone else does.
    */
   private signedOut() {
+    // The lock stays until the last write: a tab booting meanwhile would take the queue, then find it again.
+    const unlock = this.unlock;
+    this.unlock = null;
     this.stop();
-    void this.keepQueueOnly().finally(this.onSignedOut);
+    void this.keepQueueOnly().finally(() => {
+      unlock?.();
+      this.onSignedOut();
+    });
   }
 
   private async keepQueueOnly() {
@@ -265,19 +334,20 @@ export class WorkspaceStore {
     if (!idb) return;
     try {
       // Written once more and awaited, so the newest queue is stored before the page leaves.
-      await Promise.all([del(`snap:${this.userId}`, idb), set(`queue:${this.userId}`, this.pending, idb)]);
+      await Promise.all([del(`snap:${this.userId}`, idb), this.pending.length ? set(this.queueKey, this.pending, idb) : del(this.queueKey, idb)]);
     } catch {
       // private browsing, quota
     }
   }
 
-  /** Signing out on this page: nothing of the workspace stays on this device. */
+  /** Signing out on this page: nothing of the workspace stays on this device, the queues of every tab included. */
   async clearCache() {
     if (!this.source.cache) return;
     const idb = this.idb ?? openCache();
     if (!idb) return;
     try {
-      await Promise.all([del(`snap:${this.userId}`, idb), del(`queue:${this.userId}`, idb)]);
+      const mine = (await keys(idb)).map(String).filter((k) => ownKey(k, this.userId));
+      await Promise.all(mine.map((k) => del(k, idb)));
     } catch {
       // nothing cached
     }
@@ -577,7 +647,7 @@ export class WorkspaceStore {
 
   private saveQueue() {
     if (!this.idb) return;
-    set(`queue:${this.userId}`, this.pending, this.idb).catch(() => {});
+    (this.pending.length ? set(this.queueKey, this.pending, this.idb) : del(this.queueKey, this.idb)).catch(() => {});
   }
 
   private saveCacheSoon() {
@@ -596,4 +666,21 @@ function openCache(): UseStore | null {
   } catch {
     return null;
   }
+}
+
+/** A key of `user`'s cache: the snapshot, and the queue of each tab (or the one all tabs shared before). */
+const ownKey = (key: string, user: string) => key === `snap:${user}` || key === `queue:${user}` || key.startsWith(`queue:${user}:`);
+
+/** Web Locks, where the browser has them (secure contexts only). */
+function webLocks(): LockManager | null {
+  return typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function' ? navigator.locks : null;
+}
+
+/** Runs `fn` holding the lock `name` if no one holds it; without Web Locks, always. */
+async function whileFree(name: string, fn: () => Promise<void>): Promise<void> {
+  const locks = webLocks();
+  if (!locks) return fn();
+  await locks.request(name, { ifAvailable: true }, async (lock) => {
+    if (lock) await fn();
+  });
 }

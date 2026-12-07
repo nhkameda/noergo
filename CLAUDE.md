@@ -84,6 +84,10 @@ you can derive; these you cannot. Break one only with a reason written in the co
   answer. A queued op may be replaced in place (`store.revise`) only until it first goes
   out; after that, answered or not, never: its opId may hold a receipt, and the replay would
   answer for the old text. Each answer's own effect, not the store, says what the body held.
+- Each tab stores its unsent ops under its own key, `queue:<user>:<tab>`, and holds a Web
+  Lock of that name from before its first write until it stops. boot() takes over only the
+  queues whose lock is free (a closed tab's) and `queue:<user>` (older versions): a key
+  written without its lock held would be taken from a live tab.
 
 ## Sign-in (apps/web/src/auth.ts, packages/core/src/identity.ts)
 - Auth.js does the OAuth dance only. It has no adapter and no tables. Accounts, links and the
@@ -109,8 +113,9 @@ you can derive; these you cannot. Break one only with a reason written in the co
 - Auth.js turns an error in the `jwt` callback into "no session" (and `/api/auth/session`
   then clears the cookie). Its database check runs through `lib/session-check.ts`, so API
   routes and `/api/auth/session` answer 500 when the database cannot be asked, never 401:
-  the browser takes a 401 for a sign-out. On a 401 the store still keeps `queue:<user>`;
-  only the sign-out button clears it, and boot() drops it for another person.
+  the browser takes a 401 for a sign-out. On a 401 the store still keeps its
+  `queue:<user>:<tab>`; only the sign-out button clears the queues (every tab's), and
+  boot() drops every queue of another person.
 
 ## Agents (apps/mcp)
 - oidc-provider only issues refresh tokens with `offline_access`, which Claude and ChatGPT

@@ -1,8 +1,7 @@
-import type { Pending } from '@/components/workspace/model';
 import { WorkspaceStore, type StoreSource } from '@/components/workspace/store';
 import { BodySync } from '@/components/workspace/text-sync';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource, FakeServer, NOTE, fakeBrowser, field, idb, idbOpened, net, until } from './fake-browser';
+import { FakeEventSource, FakeServer, NOTE, fakeBrowser, field, idb, idbOpened, net, queueKeys, queuedOn, until } from './fake-browser';
 
 vi.mock('idb-keyval', async () => (await import('./fake-browser')).idbKeyval);
 
@@ -22,7 +21,7 @@ async function page(server: FakeServer, user = 'u1', source?: StoreSource) {
   return { store, out };
 }
 
-const queued = (user = 'u1') => (idb.get(`queue:${user}`) as Pending[] | undefined) ?? [];
+const queued = (user = 'u1') => queuedOn(user);
 
 /** Text typed offline into the note, saved on the device. */
 async function typedOffline(store: WorkspaceStore, words: string) {
@@ -75,8 +74,8 @@ describe('a session that ends while edits wait', () => {
     await until(() => first.out.count === 1, 'the trip to sign in');
     server.mode = 'up';
     await page(server, 'u2');
-    await until(() => !idb.has('queue:u1'), 'the other person’s queue to go');
-    expect([...idb.keys()].every((k) => k.endsWith(':u2'))).toBe(true);
+    await until(() => queueKeys('u1').length === 0, 'the other person’s queue to go');
+    expect([...idb.keys()].every((k) => k === 'snap:u2' || k.startsWith('queue:u2:'))).toBe(true);
   });
 
   it('a shared page never opens IndexedDB, a 401 included', async () => {

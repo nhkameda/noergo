@@ -167,6 +167,15 @@ export interface Pending {
   quiet?: boolean;
 }
 
+/**
+ * Queues of several tabs as one, each in its own order (an op may need the one before it).
+ * An op twice (the same opId) is kept once.
+ */
+export function mergeQueues(...queues: ReadonlyArray<readonly Pending[]>): Pending[] {
+  const seen = new Set<string>();
+  return queues.flat().filter((p) => !seen.has(p.opId) && !!seen.add(p.opId));
+}
+
 const now = () => new Date().toISOString();
 
 /**

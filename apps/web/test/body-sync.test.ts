@@ -1,8 +1,7 @@
-import type { Pending } from '@/components/workspace/model';
 import { WorkspaceStore } from '@/components/workspace/store';
 import { BodySync } from '@/components/workspace/text-sync';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FakeServer, LANE, NOTE, OTHER, fakeBrowser, field, idb, net, until } from './fake-browser';
+import { FakeServer, LANE, NOTE, OTHER, fakeBrowser, field, idb, net, queuedOn, until } from './fake-browser';
 
 vi.mock('idb-keyval', async () => (await import('./fake-browser')).idbKeyval);
 
@@ -29,7 +28,7 @@ function open(store: WorkspaceStore, id = NOTE) {
   return { text, sync: new BodySync(store, id, text, { body: note.body!, version: note.version }) };
 }
 
-const queued = () => (idb.get('queue:u1') as Pending[] | undefined) ?? [];
+const queued = () => queuedOn('u1');
 const synced = (store: WorkspaceStore) => until(() => store.getState().unsynced === 0, 'the queue to empty');
 
 /** Types `words`, saving after each, as the editor does once typing pauses. */
