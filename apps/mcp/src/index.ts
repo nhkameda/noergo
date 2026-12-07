@@ -188,7 +188,9 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
 const server = createServer((req, res) => {
   route(req, res).catch((e: unknown) => {
-    console.error(`[mcp] ${req.method} ${req.url?.split('?')[0]}: ${(e as Error)?.stack ?? String(e)}`);
+    // One JSON line: the method and the path come from the request, and a raw line break in
+    // them would forge a log entry.
+    console.error(JSON.stringify({ mcp: 'error', method: req.method, path: (req.url ?? '').split('?')[0]!.slice(0, 200), error: (e as Error)?.stack ?? String(e) }));
     if (!res.headersSent) json(res, 500, { error: 'internal' });
     else res.end();
   });

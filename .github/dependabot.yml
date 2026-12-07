@@ -8,6 +8,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+        # oidc-provider moves its experimental features (the client metadata document draft)
+        # in minor versions and refuses to start until the new draft is acknowledged in
+        # provider.ts: it gets a pull request of its own, never the group's.
+        exclude-patterns: [oidc-provider, "@types/oidc-provider"]
     ignore:
       # The runtime is Node 22 LTS (.nvmrc, Dockerfile); its types follow the runtime.
       - dependency-name: "@types/node"
