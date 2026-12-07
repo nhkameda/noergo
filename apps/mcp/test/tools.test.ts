@@ -1,8 +1,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { branchColor, COLORS, createApiToken, principalFromToken, setFocus, type AgentPrincipal } from '@noergo/core';
-import { afterAll, describe, expect, it } from 'vitest';
+import { branchColor, COLORS, createApiToken, newId, principalFromGrant, principalFromToken, recordConnection, setFocus, type AgentPrincipal } from '@noergo/core';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { closePools, newAccount, pools, testDb } from '../../../packages/core/test/fixtures';
 import type {} from '../../../packages/core/test/global-setup';
 import { INSTRUCTIONS, registerTools } from '../src/mcp/tools';
@@ -366,6 +366,35 @@ describe.skipIf(!testDb)('MCP tools', () => {
     expect(out).not.toContain(a.userId);
     expect(out).not.toMatch(/workspace_id|token_hash|fts/);
     await close();
+  });
+
+  it('dates the first write of the connection an agent wrote through, and not of one that only read', async () => {
+    const { app, jobs } = pools();
+    const a = await newAccount();
+    const viaGrant = async (clientName: string) => {
+      const grantId = `grant-${newId()}`;
+      await recordConnection({ userId: a.userId, clientId: 'dcr_t', grantId, clientName, redirectHost: 'claude.ai', scopes: ['notes:read', 'notes:write'], readOnly: false }, app);
+      return (await principalFromGrant(grantId, a.userId, app))!;
+    };
+    const writer = await viaGrant('Claude');
+    const reader = await viaGrant('ChatGPT');
+    const firstWrite = async (id: string) => (await jobs.selectFrom('agent_connections').select('first_write_at').where('id', '=', id).executeTakeFirstOrThrow()).first_write_at;
+    const [lane] = await lanesOf(a.workspaceId);
+
+    const r = await connect(reader);
+    for (const [name, args] of [['list_boards', {}], ['get_thought', { thought_id: lane!.id }], ['search', { query: 'welcome' }], ['get_recent_activity', {}]] as const) {
+      expect((await r.call(name, args)).isError, name).toBeFalsy();
+    }
+    // A write refused writes nothing, and marks nothing.
+    expect(errorCode(await r.call('add_notes', { thought_id: lane!.id, ideas: [{ title: 'x', parent: 'nope' }] }))).toBe('invalid');
+    await r.close();
+
+    const w = await connect(writer);
+    expect((await w.call('add_notes', { thought_id: lane!.id, ideas: [{ title: 'Coast' }] })).isError).toBeFalsy();
+    await w.close();
+    // The tool answers first; the date lands right after.
+    await vi.waitFor(async () => expect(await firstWrite(writer.id)).toBeInstanceOf(Date));
+    expect(await firstWrite(reader.id)).toBeNull();
   });
 });
 

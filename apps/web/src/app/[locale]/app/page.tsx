@@ -1,4 +1,4 @@
-import { isAdmin } from '@noergo/core';
+import { isAdmin, recordSignupRef, touchSeen } from '@noergo/core';
 import type { Locale } from '@noergo/i18n';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -6,6 +6,7 @@ import { signOut } from '@/auth';
 import { Workspace } from '@/components/workspace/Workspace';
 import { getPathname } from '@/i18n/navigation';
 import { SOURCE_URL } from '@/lib/env';
+import { appReturnPath, signupRefOf } from '@/lib/return-path';
 import { requireUser } from '@/lib/session';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -15,13 +16,18 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** The signed-in workspace. Everything below the session check runs in the browser. */
-export default async function AppPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function AppPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { locale } = (await params) as { locale: Locale };
   setRequestLocale(locale);
   const appPath = getPathname({ href: '/app', locale });
   const home = getPathname({ href: '/', locale });
   const agents = getPathname({ href: '/agents', locale });
-  const { userId, role } = await requireUser(appPath);
+  // The label of the site's link (`?ref=hero`) survives sign-in in callbackUrl; nothing else of the query does.
+  const ref = signupRefOf(await searchParams);
+  const { userId, role } = await requireUser(appReturnPath(appPath, ref));
+  // Usage milestones: neither call throws, and the page does not wait for them.
+  void touchSeen(userId);
+  if (ref) void recordSignupRef(userId, ref);
   const adminHref = role === 'admin' && (await isAdmin(userId)) ? getPathname({ href: '/admin', locale }) : undefined;
   const signInHref = getPathname({ href: { pathname: '/signin', query: { callbackUrl: appPath } }, locale });
 

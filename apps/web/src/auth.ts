@@ -164,6 +164,8 @@ function config(req: NextRequest | undefined): NextAuthConfig {
           console.info(`[auth] sign-in refused: ${result.reason} (${identity.provider})`);
           return refused(result.reason);
         }
+        // A new account, for the count of signups: no e-mail, name or id.
+        if (result.created) console.info(JSON.stringify({ event: 'signup', provider: identity.provider }));
         // Auth.js passes this same object to the jwt callback below.
         user.id = result.userId;
         user.epoch = result.sessionEpoch;
