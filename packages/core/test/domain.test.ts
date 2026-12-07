@@ -10,7 +10,10 @@ import type { Op } from '../src/ops/schema';
 import { readFile, storeImage } from '../src/files';
 import { excerptOf } from '../src/dto';
 import { LIMITS } from '../src/limits';
-import { activity, changesSince, getNote, search, snapshot } from '../src/read';
+import { activity, changesSince, getNote, search, snapshot, thoughtDetail } from '../src/read';
+import { SEED } from '../src/seed';
+import { thoughtTree } from '../src/tree';
+import type { Locale } from '../src/db/types';
 import { closePools, newAccount, pools, recordingDb, testDb } from './fixtures';
 
 /** SQLSTATE insufficient_privilege, raised when a row fails a row-level security policy. */
@@ -494,6 +497,77 @@ describe.skipIf(!testDb)('database', () => {
       const s = await snapshot(a.workspaceId, pools().app);
       expect(s.links.filter((l) => l.origin === 'wikilink')).toHaveLength(1);
       expect(s.seq).toBe(0);
+    });
+  });
+
+  describe('the first board', () => {
+    /** The shape of a new account's board, with titles and ids left out, and what the tree of its last thought says. */
+    async function firstBoard(locale: Locale) {
+      const a = await newAccount(locale);
+      const s = await snapshot(a.workspaceId, pools().app);
+      const lanes = [...s.lanes].sort((x, y) => (x.position < y.position ? -1 : 1));
+      const last = lanes.at(-1)!;
+      const t = await thoughtDetail(a.workspaceId, last.id, pools().app);
+      const tree = thoughtTree(last.id, t.ideas, t.links);
+      const counter = await withWorkspace(a.workspaceId, (tx) => tx.selectFrom('workspaces').select('note_count').where('id', '=', a.workspaceId).executeTakeFirstOrThrow(), { db: pools().app });
+      return { s, lanes, last, t, tree, noteCount: counter.note_count };
+    }
+
+    it('has four thoughts in every language, the last a tree with branches, and counts every note', async () => {
+      const shapes: unknown[] = [];
+      for (const locale of ['pt-BR', 'en', 'zh-CN'] as const) {
+        const { s, lanes, last, t, tree, noteCount } = await firstBoard(locale);
+        expect(s.seq).toBe(0);
+        expect(lanes.map((l) => l.title)).toEqual(SEED[locale].lanes.map((l) => l.title));
+        expect(lanes).toHaveLength(4);
+        expect(noteCount).toBe(s.notes.length);
+
+        // Each idea has exactly one link in: from the centre for a main branch, from an idea of
+        // this thought for the rest, the shapes add_notes writes. No link goes into the centre.
+        const ids = new Set(t.ideas.map((n) => n.id));
+        for (const n of t.ideas) {
+          const into = t.links.filter((l) => l.to.kind === 'note' && l.to.id === n.id);
+          expect(into).toHaveLength(1);
+          const from = into[0]!.from;
+          expect(from.kind === 'lane' ? from.id === last.id : ids.has(from.id)).toBe(true);
+        }
+        expect(t.links.filter((l) => l.to.kind === 'lane')).toHaveLength(0);
+        expect(t.layout).toHaveLength(0);
+
+        // No loop: every idea climbs to a main branch, and the main branches are exactly the
+        // ideas linked from the centre. The column already lists the tree in its order.
+        const mains = t.links.filter((l) => l.from.kind === 'lane').map((l) => `note:${l.to.id}`);
+        for (const n of t.ideas) {
+          let k = `note:${n.id}`;
+          for (let steps = 0; tree.parent.has(k); steps++) {
+            expect(steps).toBeLessThan(t.ideas.length);
+            k = tree.parent.get(k)!;
+          }
+          expect(mains).toContain(k);
+        }
+        expect([...tree.depth].filter(([, d]) => d === 0).map(([k]) => k)).toEqual(mains);
+        expect(tree.order).toEqual(t.ideas.map((n) => `note:${n.id}`));
+        expect(mains.length).toBeGreaterThanOrEqual(3);
+        expect(mains.length).toBeLessThanOrEqual(4);
+        for (const m of mains) expect(t.links.filter((l) => l.from.kind === 'note' && `note:${l.from.id}` === m).length).toBeGreaterThanOrEqual(2);
+        expect(t.ideas.length).toBeGreaterThanOrEqual(9);
+        expect(t.ideas.length).toBeLessThanOrEqual(12);
+        expect(t.ideas.some((n) => n.doneAt !== null)).toBe(true);
+        expect(t.ideas.some((n) => n.tags.length > 0)).toBe(true);
+
+        // The other thoughts are plain columns: nothing hangs from their centre.
+        for (const l of lanes.slice(0, -1)) expect(s.links.some((k) => k.from.kind === 'lane' && k.from.id === l.id)).toBe(false);
+
+        shapes.push({
+          lanes: lanes.map((l) => s.notes.filter((n) => n.laneId === l.id).length),
+          tree: tree.order.map((k) => {
+            const n = t.ideas.find((i) => `note:${i.id}` === k)!;
+            return [tree.depth.get(k), n.bodyLength > 0, n.tags.length, n.doneAt !== null];
+          }),
+        });
+      }
+      expect(shapes[1]).toEqual(shapes[0]);
+      expect(shapes[2]).toEqual(shapes[0]);
     });
   });
 

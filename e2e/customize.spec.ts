@@ -51,7 +51,7 @@ const tiles = (page: Page) => page.locator('.w-tile__title');
 test('columns as cards: drag to reorder, a click opens the column at the start of the board', async ({ page }) => {
   await signIn(page, freshUser('cards'));
   await page.getByRole('button', { name: 'Cards' }).click();
-  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Ideas']);
+  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Ideas', 'Trip along the coast']);
   await expect(tile(page, 'Inbox').locator('.w-tile__blank')).toHaveText('I');
 
   // Drag "Ideas" before "Inbox".
@@ -61,17 +61,17 @@ test('columns as cards: drag to reorder, a click opens the column at the start o
   await page.mouse.down();
   await page.mouse.move(to.x + 12, to.y + to.height / 2, { steps: 10 });
   await page.mouse.up();
-  await expect(tiles(page)).toHaveText(['Ideas', 'Inbox', 'Doing']);
+  await expect(tiles(page)).toHaveText(['Ideas', 'Inbox', 'Doing', 'Trip along the coast']);
 
   // Alt + arrow moves the focused card.
   await tile(page, 'Doing').getByRole('button', { name: /^Doing/ }).focus();
   await page.keyboard.press('Alt+ArrowLeft');
-  await expect(tiles(page)).toHaveText(['Ideas', 'Doing', 'Inbox']);
+  await expect(tiles(page)).toHaveText(['Ideas', 'Doing', 'Inbox', 'Trip along the coast']);
   await settled(page);
 
   // The layout is remembered; the order is saved.
   await page.reload();
-  await expect(tiles(page)).toHaveText(['Ideas', 'Doing', 'Inbox']);
+  await expect(tiles(page)).toHaveText(['Ideas', 'Doing', 'Inbox', 'Trip along the coast']);
 
   await tile(page, 'Inbox').getByRole('button', { name: /^Inbox/ }).click();
   await expect(page.locator('.w-board')).toBeVisible();
@@ -79,7 +79,7 @@ test('columns as cards: drag to reorder, a click opens the column at the start o
   await expect(lane(page, 'Inbox')).toBeFocused();
   await expect(lane(page, 'Inbox')).toBeInViewport();
   // A click shows the column; it does not undo the order chosen by dragging.
-  await expect(page.locator('.w-lane__title')).toHaveText(['Ideas', 'Doing', 'Inbox']);
+  await expect(page.locator('.w-lane__title')).toHaveText(['Ideas', 'Doing', 'Inbox', 'Trip along the coast']);
 });
 
 test('a cover and a colour: chosen, framed, recoloured, and they survive a reload', async ({ page }) => {

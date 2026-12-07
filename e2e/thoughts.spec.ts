@@ -39,14 +39,14 @@ test('a card dragged onto another board’s tab moves the thought there, notes a
   await newBoard(page, 'Garden');
   await tab(page, 'My projects').click();
   await page.getByRole('button', { name: 'Cards' }).click();
-  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Ideas']);
+  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Ideas', 'Trip along the coast']);
 
   await drag(page, tile(page, 'Doing'), tab(page, 'Garden'), async () => {
     // While it moves, the other board's tab says it takes it; the board it is on does not.
     await expect(tab(page, 'Garden')).toHaveAttribute('data-drop', 'over');
     await expect(tab(page, 'My projects')).not.toHaveAttribute('data-drop');
   });
-  await expect(tiles(page)).toHaveText(['Inbox', 'Ideas']);
+  await expect(tiles(page)).toHaveText(['Inbox', 'Ideas', 'Trip along the coast']);
   await expect(page.locator('.w-notice').last()).toContainText('“Doing” moved to “Garden”.');
   await expect(tab(page, 'Garden')).not.toHaveAttribute('data-drop');
   await settled(page);
@@ -58,7 +58,7 @@ test('a card dragged onto another board’s tab moves the thought there, notes a
   await page.keyboard.press('ControlOrMeta+z');
   await expect(tiles(page)).toHaveCount(0);
   await tab(page, 'My projects').click();
-  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Ideas']);
+  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Ideas', 'Trip along the coast']);
 });
 
 test('a thought’s menu sends it to another board, and its header drags onto a tab too', async ({ page }) => {
@@ -78,7 +78,7 @@ test('a thought’s menu sends it to another board, and its header drags onto a 
 
   await drag(page, lane(page, 'Doing').locator('.w-lane__title'), tab(page, 'Garden'));
   await expect(lane(page, 'Doing')).toHaveCount(0);
-  await expect(page.locator('.w-lane__title')).toHaveText(['Inbox']);
+  await expect(page.locator('.w-lane__title')).toHaveText(['Inbox', 'Trip along the coast']);
   await settled(page);
 
   await page.reload();
@@ -109,5 +109,5 @@ test('on a phone, a card’s menu moves its thought to another board @mobile', a
   await tile(page, 'Ideas').getByRole('button', { name: 'Thought “Ideas”: more actions' }).click();
   await expect(openMenu(page)).toBeInViewport({ ratio: 1 });
   await openMenu(page).getByRole('button', { name: 'Garden' }).click();
-  await expect(tiles(page)).toHaveText(['Inbox', 'Doing']);
+  await expect(tiles(page)).toHaveText(['Inbox', 'Doing', 'Trip along the coast']);
 });
