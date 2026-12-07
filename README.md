@@ -57,6 +57,10 @@ https://noergo.com/mcp
 | Grok | grok.com/connectors → New Connector → Custom |
 | Grok Build, VS Code, Antigravity, Gemini | One click or one command each, on the [Agents page](https://noergo.com/agents) |
 
+Coding agents can also install noergo as a plugin, which adds three skills for mind maps:
+[nhkameda/noergo-plugin](https://github.com/nhkameda/noergo-plugin) (Claude Code, Codex, Gemini CLI).
+The server is in the official MCP registry as `com.noergo/noergo`.
+
 The assistant signs in with OAuth 2.1 by itself. You approve on noergo's consent page, where
 you can make the connection read-only, and you can end it at any time. Then open a thought
 and say something like:
