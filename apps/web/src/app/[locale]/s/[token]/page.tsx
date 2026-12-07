@@ -6,6 +6,7 @@ import { Workspace } from '@/components/workspace/Workspace';
 import { getPathname } from '@/i18n/navigation';
 import { SOURCE_URL } from '@/lib/env';
 import { social } from '@/lib/metadata';
+import { signupRefOf } from '@/lib/return-path';
 import { linkOf } from '@/lib/shared';
 
 type Params = Promise<{ locale: string; token: string }>;
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * link, a signed-in person also changes it. Everything below runs through
  * /api/shared/<token>, which serves only what the link opens.
  */
-export default async function SharedPage({ params }: { params: Params }) {
+export default async function SharedPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { locale, token } = (await params) as { locale: Locale; token: string };
   setRequestLocale(locale);
   const link = await linkOf(token);
@@ -41,9 +42,11 @@ export default async function SharedPage({ params }: { params: Params }) {
   const signInHref = getPathname({ href: { pathname: '/signin', query: { callbackUrl: here } }, locale });
   const app = getPathname({ href: '/app', locale });
   // A visitor who wants their own goes to the app, which sends them to sign in; the label
-  // rides along in callbackUrl and is written on the new account (recordSignupRef). The logo
-  // still takes a visitor to the site.
-  const appHref = userId ? app : getPathname({ href: { pathname: '/app', query: { ref: 'shared' } }, locale });
+  // rides along in callbackUrl and is written on the new account (recordSignupRef). A link
+  // handed out with a label of its own (`/s/<token>?ref=demo`) keeps it; any other is "shared".
+  // The logo still takes a visitor to the site.
+  const ref = signupRefOf(await searchParams) ?? 'shared';
+  const appHref = userId ? app : getPathname({ href: { pathname: '/app', query: { ref } }, locale });
   const homeHref = userId ? app : home;
 
   return (
