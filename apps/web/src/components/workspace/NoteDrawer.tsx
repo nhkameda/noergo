@@ -530,11 +530,12 @@ export function NoteDrawer({ data, noteId, onClose }: { data: Data; noteId: stri
   if (!where) return null;
   const { note, lane, board } = where;
 
-  /** The body first (its editor sends it against the version it last saw), then the title and tags. */
+  /**
+   * The body first (its editor sends it against the version it last saw), then the title and
+   * tags. Nothing by halves: while the editor has no text to replace, the title stays too.
+   */
   const restore = (rev: { title: string; body: string; tags: string[] }) => {
-    setVersionsOf(null);
-    const fields = () => actions.restoreFields(note.id, rev.title, rev.tags);
-    if (!bodyControl.current?.replaceAll(rev.body, fields)) fields();
+    if (bodyControl.current?.replaceAll(rev.body, () => actions.restoreFields(note.id, rev.title, rev.tags))) setVersionsOf(null);
   };
 
   return (

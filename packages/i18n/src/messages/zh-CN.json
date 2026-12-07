@@ -487,7 +487,7 @@
     "noText": "没有正文",
     "more": "只显示最近的 {count} 个版本。",
     "restore": "恢复这个版本",
-    "restoreHint": "文字会作为你的一次编辑放回编辑器，按 ⌘Z 即可撤销。",
+    "restoreHint": "文字会作为你的一次编辑放回编辑器，按 ⌘/Ctrl + Z 即可撤销。",
     "isCurrent": "点子现在就是这个样子。",
     "backToList": "返回列表",
     "backToIdea": "返回点子"
