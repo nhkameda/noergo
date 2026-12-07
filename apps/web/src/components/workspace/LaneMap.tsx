@@ -97,6 +97,8 @@ interface FoldInfo {
 interface Ghost extends XY {
   from: NodeKey | null;
   style: NodeStyle;
+  /** Which new idea this is: each one typed mounts an editor of its own. */
+  id: string;
 }
 type Gesture =
   | { kind: 'pan'; id: number; sx: number; sy: number; v0: View; moved: boolean; tap?: NodeKey }
@@ -684,11 +686,18 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
     return n ? { shape: n.shape, fill: n.fill, size: n.size, color: null } : NODE_DEFAULT;
   };
 
+  /**
+   * A new idea to type in place. Tab in one ends it and starts the next in the same event, so
+   * React never renders the map without one: only a key of its own gives the next its own
+   * editor, focused and empty, and not the last one's, finished, with that text still in it.
+   */
+  const startGhost = (g: Omit<Ghost, 'id'>) => setGhost({ ...g, id: newId() });
+
   const spawnChild = (from: Box, key: NodeKey, style: NodeStyle, side?: Side, more: readonly Box[] = []) => {
     const rootBox = boxes.get(rootKey);
     if (!rootBox) return;
     const spot = (mode !== 'free' && full && tree ? treeLayout(mode, rootKey, full.nodes[0]!, [...branches, { key: GHOST, parent: key }], tree.hidden, (k) => sizes.get(k) ?? GUESS).get(GHOST) : null) ?? childSpot([...boxes.values(), ...more, from], from, key === rootKey, rootBox.x, side);
-    setGhost({ ...spot, from: key, style });
+    startGhost({ ...spot, from: key, style });
     setEditing(null);
     reveal(spot);
   };
@@ -705,7 +714,7 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
     const v = view.current;
     const at = freeNear([...boxes.values()], (w / 2 - v.x) / v.z, ((h - 70) / 2 - v.y) / v.z);
     setSel(NONE);
-    setGhost({ ...at, from: null, style: NODE_DEFAULT });
+    startGhost({ ...at, from: null, style: NODE_DEFAULT });
   };
 
   const focusCanvas = () => canvas.current?.focus({ preventScroll: true });
@@ -979,7 +988,7 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
         const to = keyAt(e.clientX, e.clientY, g.from);
         if (to) return connect(g.from, to);
         const at = toWorld(toCanvas(e));
-        setGhost({ x: Math.round(at.x), y: Math.round(at.y), from: g.from, style: inherited(g.from) });
+        startGhost({ x: Math.round(at.x), y: Math.round(at.y), from: g.from, style: inherited(g.from) });
         return;
       }
       case 'marquee': {
@@ -1068,7 +1077,7 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
     } else {
       const at = toWorld(toCanvas(e));
       setSel(NONE);
-      setGhost({ x: Math.round(at.x), y: Math.round(at.y), from: laidOut ? rootKey : null, style: NODE_DEFAULT });
+      startGhost({ x: Math.round(at.x), y: Math.round(at.y), from: laidOut ? rootKey : null, style: NODE_DEFAULT });
     }
   };
 
@@ -1475,6 +1484,7 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
               })}
               {ghost && ghostAt && (
                 <MapNodeView
+                  key={ghost.id}
                   node={{ key: GHOST, ref: { kind: 'note', id: GHOST }, x: ghostAt.x, y: ghostAt.y, ...ghost.style, placed: false, note: null, title: '' }}
                   x={ghostAt.x}
                   y={ghostAt.y}
