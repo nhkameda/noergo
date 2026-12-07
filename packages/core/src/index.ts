@@ -8,6 +8,7 @@ export * from './identity';
 export * from './internal-auth';
 export * from './ids';
 export * from './limits';
+export * from './milestones';
 export * from './position';
 export * from './rate-limit';
 export * from './read';
