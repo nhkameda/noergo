@@ -165,7 +165,8 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
   const { store, actions, openNote, dismissNote, customize, can, share } = useWorkspace();
   const { lanes, notes, links, layouts } = data;
   const rootKey = keyOf({ kind: 'lane', id: laneId });
-  const full = useMemo(() => laneMap({ lanes, notes, links, layouts }, laneId), [lanes, notes, links, layouts, laneId]);
+  // Laid out from its tree, the map on screen does not search free spots the layout replaces.
+  const full = useMemo(() => laneMap({ lanes, notes, links, layouts }, laneId, 'free'), [lanes, notes, links, layouts, laneId]);
   const tree = useMemo(() => (full ? mapTree(full, rootKey) : null), [full, rootKey]);
   const branches = useMemo(() => (full && tree ? mapBranches(full, tree, rootKey) : []), [full, tree, rootKey]);
   const mode: MapLayout = full?.lane.mapLayout ?? 'free';
@@ -486,6 +487,8 @@ export function LaneMap({ data, laneId, blocked, covered, onClose }: { data: Dat
 
   // ───────────────────────────── writes
 
+  // With a free spot for every note nobody placed, even on a laid-out map: a style change
+  // stores that spot, which is where the note starts if the map turns free without moving it.
   const current = () => {
     const d = store.getState().data;
     return d ? laneMap(d, laneId) : null;

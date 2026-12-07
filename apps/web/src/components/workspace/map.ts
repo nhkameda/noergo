@@ -94,9 +94,17 @@ const EST: WH = { w: 150, h: 42 };
 
 const styleFrom = (l: LayoutDto | undefined, fallback = NODE_DEFAULT): NodeStyle => (l ? { shape: l.shape, fill: l.fill, size: l.size, color: l.color } : fallback);
 
-export function laneMap(data: Pick<Data, 'lanes' | 'notes' | 'links' | 'layouts'>, laneId: string): LaneMap | null {
+/**
+ * `spots`: which notes nobody placed are given a free spot of their own. `all` (what a write
+ * stores) searches one for each. `free` searches only on a free map: laid out from its tree,
+ * the layout puts every note itself, so the map on screen skips the search (the costly part
+ * of a big map, run again on every change) and such a note sits where the node it hangs from
+ * is, or the centre, until the layout moves it. Order and everything else are the same.
+ */
+export function laneMap(data: Pick<Data, 'lanes' | 'notes' | 'links' | 'layouts'>, laneId: string, spots: 'all' | 'free' = 'all'): LaneMap | null {
   const lane = data.lanes.get(laneId);
   if (!lane || lane.deletedAt !== null) return null;
+  const search = spots === 'all' || lane.mapLayout === 'free';
   const layout = (kind: 'note' | 'lane', id: string) => data.layouts.get(layoutKey({ viewKind: 'lane_map', viewId: laneId, nodeKind: kind, nodeId: id }));
 
   const rootLayout = layout('lane', laneId);
@@ -124,8 +132,19 @@ export function laneMap(data: Pick<Data, 'lanes' | 'notes' | 'links' | 'layouts'
     const cur = parentOf.get(to);
     if (!cur || l.id < cur.link) parentOf.set(to, { key: from, link: l.id });
   }
-  const taken: Box[] = nodes.map((n) => ({ x: n.x, y: n.y, ...GUESS, shape: n.shape }));
-  const at = new Map<NodeKey, Box>(nodes.map((n, i) => [n.key, taken[i]!]));
+  const at = new Map<NodeKey, Box>(nodes.map((n) => [n.key, { x: n.x, y: n.y, ...GUESS, shape: n.shape }]));
+  const taken = boxIndex(search ? at.values() : []);
+  // ringSpot(root, GUESS, taken), each search starting where the last one stopped: boxes are
+  // only ever added here, so a spot of the ring found taken stays taken.
+  const ring = search ? ringOf(root) : [];
+  let tried = 0;
+  const ringSpotNext = (): [number, number] => {
+    for (; tried < ring.length; tried++) {
+      const [x, y] = ring[tried]!;
+      if (taken.clear(x, y, GUESS, 24, 18)) return [x, y];
+    }
+    return [root.x, root.y + 400];
+  };
   let queue = missing;
   while (queue.length) {
     const later: NoteDto[] = [];
@@ -138,19 +157,19 @@ export function laneMap(data: Pick<Data, 'lanes' | 'notes' | 'links' | 'layouts'
         later.push(note);
         continue;
       }
-      const spot = from && parent !== root.key ? childSpot(taken, from, false, root.x) : (([x, y]) => ({ x, y }))(ringSpot(root, GUESS, taken));
+      const spot = !search ? { x: (from ?? root).x, y: (from ?? root).y } : from && parent !== root.key ? childSpot(taken, from, false, root.x) : (([x, y]) => ({ x, y }))(ringSpotNext());
       const box: Box = { ...spot, ...GUESS, shape: 'pill' };
-      taken.push(box);
+      if (search) taken.add(box);
       at.set(key, box);
       nodes.push({ key, ref: { kind: 'note', id: note.id }, x: spot.x, y: spot.y, ...NODE_DEFAULT, placed: false, note, title: note.title });
     }
     // No progress means what is left waits on itself: place it around the centre.
     if (later.length === queue.length) {
       for (const note of later) {
-        const [x, y] = ringSpot(root, GUESS, taken);
+        const [x, y] = search ? ringSpotNext() : [root.x, root.y];
         const key = keyOf({ kind: 'note', id: note.id });
         const box: Box = { x, y, ...GUESS, shape: 'pill' };
-        taken.push(box);
+        if (search) taken.add(box);
         at.set(key, box);
         nodes.push({ key, ref: { kind: 'note', id: note.id }, x, y, ...NODE_DEFAULT, placed: false, note, title: note.title });
       }
@@ -182,27 +201,96 @@ export function edgeBetween(edges: readonly MapEdge[], a: NodeKey, b: NodeKey): 
 
 // ───────────────────────────── placement
 
+/** Whether a `size` box at (x, y) stays clear of `b` by `mx` across or `my` down. */
+const clearOf = (b: XY & WH, x: number, y: number, size: WH, mx: number, my: number) => Math.abs(b.x - x) >= (b.w + size.w) / 2 + mx || Math.abs(b.y - y) >= (b.h + size.h) / 2 + my;
+
+/** The side of the square cells boxes are filed in: a power of two, so dividing by it is exact. */
+const CELL = 256;
+/** A cell's key. Two far cells may share one: their boxes are then tested too, which changes no answer. */
+const cellKey = (i: number, j: number) => i * 1_048_576 + j;
+
+/**
+ * Boxes filed by where their centre is, so a spot is tested only against the boxes near it.
+ * The answer is the one testing every box gives: a box outside the cells looked at is further
+ * than any box could reach (plus one unit, so rounding never decides it). A box that cannot be
+ * filed (not a finite number) is tested every time; a reach wider than the boxes filed tests
+ * them all.
+ */
+export interface BoxIndex {
+  add(b: XY & WH): void;
+  /** Whether a `size` box at (x, y) stays clear of every box by `mx` across or `my` down. */
+  clear(x: number, y: number, size: WH, mx: number, my: number): boolean;
+}
+
+export function boxIndex(boxes: Iterable<XY & WH> = []): BoxIndex {
+  const all: (XY & WH)[] = [];
+  const odd: (XY & WH)[] = [];
+  const cells = new Map<number, (XY & WH)[]>();
+  let maxW = 0;
+  let maxH = 0;
+  const add = (b: XY & WH) => {
+    all.push(b);
+    if (![b.x, b.y, b.w, b.h].every(Number.isFinite)) return void odd.push(b);
+    maxW = Math.max(maxW, b.w);
+    maxH = Math.max(maxH, b.h);
+    const k = cellKey(Math.floor(b.x / CELL), Math.floor(b.y / CELL));
+    const cell = cells.get(k);
+    if (cell) cell.push(b);
+    else cells.set(k, [b]);
+  };
+  for (const b of boxes) add(b);
+  const clear = (x: number, y: number, size: WH, mx: number, my: number) => {
+    const test = (b: XY & WH) => clearOf(b, x, y, size, mx, my);
+    const rx = (maxW + size.w) / 2 + mx + 1;
+    const ry = (maxH + size.h) / 2 + my + 1;
+    const x0 = Math.floor((x - rx) / CELL);
+    const x1 = Math.floor((x + rx) / CELL);
+    const y0 = Math.floor((y - ry) / CELL);
+    const y1 = Math.floor((y + ry) / CELL);
+    // Not a finite number, or more cells than there are: every box.
+    if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= cells.size)) return all.every(test);
+    if (!odd.every(test)) return false;
+    for (let i = x0; i <= x1; i++) {
+      for (let j = y0; j <= y1; j++) {
+        const cell = cells.get(cellKey(i, j));
+        if (cell && !cell.every(test)) return false;
+      }
+    }
+    return true;
+  };
+  return { add, clear };
+}
+
+/** Boxes as a list, or filed. */
+type Placed = readonly (XY & WH)[] | BoxIndex;
+const clearIn = (placed: Placed, x: number, y: number, size: WH, mx: number, my: number) => ('clear' in placed ? placed.clear(x, y, size, mx, my) : placed.every((b) => clearOf(b, x, y, size, mx, my)));
+
 // Angles alternating right and left, so a map is born balanced.
 const RING_ANGLES = [0, 180, -32, 148, 32, -148, -64, 116, 64, -116, -90, 90].map((d) => (d * Math.PI) / 180);
 
-/** A free spot on widening ellipses around `c`. */
-export function ringSpot(c: XY, size: WH, placed: readonly (XY & WH)[]): [number, number] {
+/** The spots tried around `c`, in order: widening ellipses. */
+function ringOf(c: XY): [number, number][] {
+  const out: [number, number][] = [];
   for (let r = 200, ring = 0; r < 8000; r += 90, ring++) {
     for (const base of RING_ANGLES) {
       const a = base + ring * 0.26;
-      const x = Math.round(c.x + Math.cos(a) * r * 1.5);
-      const y = Math.round(c.y + Math.sin(a) * r * 0.8);
-      if (placed.every((b) => Math.abs(b.x - x) >= (b.w + size.w) / 2 + 24 || Math.abs(b.y - y) >= (b.h + size.h) / 2 + 18)) return [x, y];
+      out.push([Math.round(c.x + Math.cos(a) * r * 1.5), Math.round(c.y + Math.sin(a) * r * 0.8)]);
     }
   }
+  return out;
+}
+
+/** A free spot on widening ellipses around `c`. */
+export function ringSpot(c: XY, size: WH, placed: Placed): [number, number] {
+  for (const [x, y] of ringOf(c)) if (clearIn(placed, x, y, size, 24, 18)) return [x, y];
   return [c.x, c.y + 400];
 }
 
-export function isFree(boxes: readonly Box[], x: number, y: number, est: WH = EST): boolean {
-  return boxes.every((b) => Math.abs(b.x - x) >= (b.w + est.w) / 2 + 16 || Math.abs(b.y - y) >= (b.h + est.h) / 2 + 10);
+export function isFree(boxes: Placed, x: number, y: number, est: WH = EST): boolean {
+  return clearIn(boxes, x, y, est, 16, 10);
 }
 
-export function freeNear(boxes: readonly Box[], x: number, y: number): XY {
+export function freeNear(boxes: Placed, x: number, y: number): XY {
   if (isFree(boxes, x, y)) return { x: Math.round(x), y: Math.round(y) };
   for (let r = 1; r < 30; r++) {
     for (let i = 0; i < 8 * r; i++) {
@@ -219,7 +307,7 @@ export type Side = 'n' | 'e' | 's' | 'w';
 const DIR: Record<Side, Point> = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] };
 
 /** Where a node linked to `from` goes: away from the centre, on the first free row. */
-export function childSpot(boxes: readonly Box[], from: Box, isRoot: boolean, rootX: number, side?: Side): XY {
+export function childSpot(boxes: Placed, from: Box, isRoot: boolean, rootX: number, side?: Side): XY {
   const s = side ?? (!isRoot && from.x < rootX ? 'w' : 'e');
   const dir = DIR[s];
   const x0 = from.x + dir[0] * (from.w / 2 + 100 + EST.w / 2);

@@ -117,6 +117,46 @@ describe('laneMap: the column as a map', () => {
     expect(loop.nodes.map((n) => n.key).sort()).toEqual([`lane:${L}`, 'note:p', 'note:q'].sort());
   });
 
+  it('gives 1,500 ideas nobody placed on a free map the spots it always gave them, at once', () => {
+    const main = Array.from({ length: 1500 }, (_, i) => `m${String(i).padStart(4, '0')}`);
+    const d = fromSnapshot({
+      seq: 1,
+      inboxLaneId: null,
+      boards: [],
+      lanes: [{ ...lane, mapLayout: 'free' }],
+      notes: [...main.map((id) => note(id)), note('p'), note('c1'), note('c2'), note('c3')],
+      links: [...main.map((id, i) => link(`k${String(i).padStart(4, '0')}`, L, id)), link('j1', 'm0000', 'c1'), link('j2', 'm0000', 'c2'), link('j3', 'm0000', 'c3')],
+      layouts: [layout('p', 300, -40)],
+    });
+    const t0 = performance.now();
+    const m = laneMap(d, L)!;
+    // About 10 ms here; testing every placed box for every spot tried took over a second.
+    expect(performance.now() - t0).toBeLessThan(300);
+    const at = (id: string) => (({ x, y }) => [x, y])(m.nodes.find((n) => n.key === `note:${id}`)!);
+    // Spots taken from the version that tested every box: the same input, the same spot, and no idea already shown moves.
+    const pinned = { m0000: [-300, 0], m0001: [-254, 85], m0002: [254, 85], m0011: [-570, 12], m0012: [269, 268], m0500: [927, -3364], m1000: [-4294, 5925], m1499: [0, 400], c1: [-595, -290], c2: [-595, 580], c3: [-595, -696] };
+    for (const [id, spot] of Object.entries(pinned)) expect([id, ...at(id)]).toEqual([id, ...spot]);
+    // Asked to search only on a free map, a free map searches all the same.
+    expect(laneMap(d, L, 'free')).toEqual(m);
+  });
+
+  it('on a map laid out from its tree, leaves the free spots to a write: on screen an idea starts at its parent', () => {
+    const d = data([note('a'), note('b'), note('a1')], [link('ra', L, 'a'), link('rb', L, 'b'), link('aa1', 'a', 'a1')], [layout('a', 500, 60)]);
+    const shown = laneMap(d, L, 'free')!;
+    const stored = laneMap(d, L)!;
+    const at = (m: typeof shown, id: string) => (({ x, y, placed }) => ({ x, y, placed }))(m.nodes.find((n) => n.key === `note:${id}`)!);
+    expect(at(shown, 'a')).toEqual({ x: 500, y: 60, placed: true });
+    expect(at(shown, 'b')).toEqual({ x: 0, y: 0, placed: false });
+    expect(at(shown, 'a1')).toEqual({ x: 500, y: 60, placed: false });
+    // What a write stores still searches: the same spots a free map would give.
+    const free = laneMap(fromSnapshot({ seq: 1, inboxLaneId: null, boards: [], lanes: [{ ...lane, mapLayout: 'free' }], notes: [note('a'), note('b'), note('a1')], links: [link('ra', L, 'a'), link('rb', L, 'b'), link('aa1', 'a', 'a1')], layouts: [layout('a', 500, 60)] }), L)!;
+    expect(stored.nodes).toEqual(free.nodes);
+    expect(at(stored, 'b')).not.toEqual(at(shown, 'b'));
+    // Everything else is the same, in the same order.
+    expect(shown.nodes.map((n) => n.key)).toEqual(stored.nodes.map((n) => n.key));
+    expect(shown.edges).toEqual(stored.edges);
+  });
+
   it('has no map for a column in the trash', () => {
     const d = fromSnapshot({ seq: 1, inboxLaneId: null, boards: [], lanes: [{ ...lane, deletedAt: T }], notes: [], links: [], layouts: [] });
     expect(laneMap(d, L)).toBeNull();
