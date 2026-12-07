@@ -17,6 +17,9 @@ const DATABASE_URL = `postgres://noergo_app@127.0.0.1:${DB_PORT}/noergo`;
 // A fresh key per run: sessions from an earlier run do not survive it. web and mcp share it,
 // as in production (the consent bridge is signed with it).
 const AUTH_SECRET = randomBytes(32).toString('base64url');
+// An instance that publishes its privacy notice and terms: the sign-in page links to them and
+// the agents' OAuth metadata announces them.
+const LEGAL = { NOERGO_PRIVACY_URL: 'https://notes.example.com/privacy', NOERGO_TERMS_URL: 'https://notes.example.com/terms' };
 
 export default defineConfig({
   testDir: 'e2e',
@@ -42,7 +45,7 @@ export default defineConfig({
       cwd: 'apps/mcp',
       url: `${MCP}/healthz`,
       reuseExistingServer: false,
-      env: { NOERGO_PUBLIC_URL: BASE, DATABASE_URL, AUTH_SECRET, MCP_HOST: '127.0.0.1', MCP_PORT: String(MCP_PORT), MCP_ACCESS: 'all' },
+      env: { NOERGO_PUBLIC_URL: BASE, DATABASE_URL, AUTH_SECRET, MCP_HOST: '127.0.0.1', MCP_PORT: String(MCP_PORT), MCP_ACCESS: 'all', ...LEGAL },
     },
     {
       command: `npx next dev --port ${WEB_PORT}`,
@@ -65,6 +68,7 @@ export default defineConfig({
         SIGNUP: 'allowlist',
         SIGNUP_ALLOWLIST: '@noergo.test',
         NOERGO_ADMIN_EMAILS: 'admin@noergo.test',
+        ...LEGAL,
       },
     },
   ],

@@ -1,7 +1,8 @@
 {
   "meta": {
-    "title": "noergo — onde seus pensamentos ganham forma",
-    "description": "Pensamentos em quadros, vistos em colunas, cards ou mapa mental. Converse com o ChatGPT, o Grok ou o Claude, e o noergo desenha, ao vivo."
+    "title": "noergo · O quadro branco dos seus agentes de IA",
+    "description": "Um quadro visto em colunas, cards ou mapa mental. O ChatGPT, o Claude ou o Grok escrevem nele enquanto você conversa, e cada mudança chega ao vivo.",
+    "ogAlt": "noergo, o quadro branco dos seus agentes de IA: um mapa mental com uma ideia sendo escrita por um agente."
   },
   "nav": {
     "app": "Abrir o noergo",
@@ -14,6 +15,14 @@
   },
   "auth": {
     "title": "Entrar no noergo",
+    "pageTitle": "Entrar · noergo",
+    "home": "noergo, início",
+    "lead": "O quadro branco dos seus agentes de IA. O ChatGPT, o Claude ou o Grok escrevem nele enquanto você acompanha.",
+    "createsAccount": "Primeira vez aqui? Sua conta é criada na primeira entrada.",
+    "inviteOnly": "Esta instalação é por convite: a conta só é criada para endereços convidados.",
+    "legal": "Ao continuar, você concorda com os <terms>Termos</terms> e com a <privacy>Política de privacidade</privacy>.",
+    "legalTerms": "Ao continuar, você concorda com os <terms>Termos</terms>.",
+    "legalPrivacy": "Veja a <privacy>Política de privacidade</privacy>.",
     "google": "Continuar com Google",
     "microsoft": "Continuar com Microsoft",
     "or": "ou",
@@ -31,7 +40,7 @@
     }
   },
   "app": {
-    "pageTitle": "Seus quadros — noergo",
+    "pageTitle": "Seus quadros · noergo",
     "loading": "Carregando seus quadros…",
     "offline": "Sem conexão — as mudanças ficam salvas neste aparelho e seguem quando a conexão voltar.",
     "reconnecting": "Reconectando…",
@@ -411,7 +420,9 @@
       "makeYours": "Crie o seu",
       "unavailable": "Este link não está disponível",
       "unavailableHint": "Quem compartilhou pode ter desativado o link ou mandado o que ele mostrava para a lixeira.",
-      "pageTitle": "{title} · noergo"
+      "pageTitle": "{title} · noergo",
+      "ogTitle": "Um quadro compartilhado com você no noergo",
+      "ogDescription": "Abra o link para ver. O noergo é o quadro branco dos agentes de IA: colunas, cards e mapas mentais, escritos ao vivo."
     },
     "picture": {
       "add": "Imagem",
@@ -430,7 +441,7 @@
     "privacy": "Privacidade"
   },
   "consent": {
-    "pageTitle": "Conectar um agente — noergo",
+    "pageTitle": "Conectar um agente · noergo",
     "title": "{client} quer usar o seu noergo",
     "unnamed": "Um app sem nome",
     "unverified": "O noergo não verificou este app. Continue só se foi você quem começou esta conexão, agora há pouco.",
@@ -452,7 +463,7 @@
     "back": "Voltar ao noergo"
   },
   "agents": {
-    "pageTitle": "Agentes — noergo",
+    "pageTitle": "Agentes · noergo",
     "title": "Pense em voz alta com seus agentes",
     "lead": "Conecte o ChatGPT, o Grok, o Claude ou qualquer cliente MCP. Eles leem seus quadros e escrevem neles enquanto você fala, e você vê o mapa mental crescer no noergo.",
     "serverUrl": "Endereço do servidor",
@@ -510,7 +521,7 @@
     "backToApp": "Voltar ao noergo"
   },
   "admin": {
-    "pageTitle": "Administração — noergo",
+    "pageTitle": "Administração · noergo",
     "title": "Administração",
     "backToApp": "Voltar ao noergo",
     "nav": {

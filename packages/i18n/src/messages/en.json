@@ -1,7 +1,8 @@
 {
   "meta": {
-    "title": "noergo — where your thoughts take shape",
-    "description": "Thoughts on boards, seen as columns, cards or a mind map. Talk it through with ChatGPT, Grok or Claude, and noergo draws it, live."
+    "title": "noergo · The whiteboard for your AI agents",
+    "description": "One board seen as columns, cards or a mind map. ChatGPT, Claude or Grok write on it while you talk, and every change arrives live.",
+    "ogAlt": "noergo, the whiteboard for your AI agents: a mind map with an idea being written by an agent."
   },
   "nav": {
     "app": "Open noergo",
@@ -14,6 +15,14 @@
   },
   "auth": {
     "title": "Sign in to noergo",
+    "pageTitle": "Sign in · noergo",
+    "home": "noergo, home",
+    "lead": "The whiteboard for your AI agents. ChatGPT, Claude or Grok write on it while you watch.",
+    "createsAccount": "New here? Your account is created the first time you sign in.",
+    "inviteOnly": "This instance is invite-only: an account is created only for invited addresses.",
+    "legal": "By continuing you agree to the <terms>Terms</terms> and the <privacy>Privacy policy</privacy>.",
+    "legalTerms": "By continuing you agree to the <terms>Terms</terms>.",
+    "legalPrivacy": "See the <privacy>Privacy policy</privacy>.",
     "google": "Continue with Google",
     "microsoft": "Continue with Microsoft",
     "or": "or",
@@ -31,7 +40,7 @@
     }
   },
   "app": {
-    "pageTitle": "Your boards — noergo",
+    "pageTitle": "Your boards · noergo",
     "loading": "Loading your boards…",
     "offline": "Offline — changes are saved on this device and sent when you reconnect.",
     "reconnecting": "Reconnecting…",
@@ -411,7 +420,9 @@
       "makeYours": "Create yours",
       "unavailable": "This link is not available",
       "unavailableHint": "Whoever shared it may have turned it off, or moved what it showed to the trash.",
-      "pageTitle": "{title} · noergo"
+      "pageTitle": "{title} · noergo",
+      "ogTitle": "A board shared with you on noergo",
+      "ogDescription": "Open the link to see it. noergo is the whiteboard for AI agents: columns, cards and mind maps, written live."
     },
     "picture": {
       "add": "Picture",
@@ -430,7 +441,7 @@
     "privacy": "Privacy"
   },
   "consent": {
-    "pageTitle": "Connect an agent — noergo",
+    "pageTitle": "Connect an agent · noergo",
     "title": "{client} wants to use your noergo",
     "unnamed": "An app with no name",
     "unverified": "noergo has not verified this app. Continue only if you started this connection yourself, just now.",
@@ -452,7 +463,7 @@
     "back": "Back to noergo"
   },
   "agents": {
-    "pageTitle": "Agents — noergo",
+    "pageTitle": "Agents · noergo",
     "title": "Think out loud with your agents",
     "lead": "Connect ChatGPT, Grok, Claude or any MCP client. They read your boards and write on them as you talk, and you watch the mind map grow in noergo.",
     "serverUrl": "Server address",
@@ -510,7 +521,7 @@
     "backToApp": "Back to noergo"
   },
   "admin": {
-    "pageTitle": "Administration — noergo",
+    "pageTitle": "Administration · noergo",
     "title": "Administration",
     "backToApp": "Back to noergo",
     "nav": {

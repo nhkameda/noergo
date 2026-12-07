@@ -15,6 +15,7 @@ alone, so nobody can promote themselves or lock everyone out from the screen.
 |---|---|---|
 | `NOERGO_PUBLIC_URL` | — | Public URL of the instance, `https://…`, no trailing slash. |
 | `NOERGO_SOURCE_URL` | `https://github.com/nhkameda/noergo` | Where the app's "Source code" link points. The AGPL requires it to lead to the code you actually run: set it to your fork if you changed anything. |
+| `NOERGO_PRIVACY_URL`, `NOERGO_TERMS_URL` | unset | Full URLs of your privacy notice and your terms of use, if you publish them. The sign-in and consent pages link to them, and the agents' OAuth metadata announces them (`op_policy_uri`, `op_tos_uri`), which directories of connectors ask for. noergo ships neither page: write your own. A value that is not an http(s) URL stops the server. |
 | `DATABASE_URL` | — | Runtime role (`noergo_app`, subject to row-level security). Set by the compose file. |
 | `DATABASE_JOBS_URL` | — | Worker only (`noergo_jobs`). |
 | `DATABASE_MIGRATOR_URL` | — | `migrate` only (`noergo_migrator`, owner of the schema). |

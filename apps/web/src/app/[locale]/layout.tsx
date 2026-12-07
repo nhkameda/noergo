@@ -5,6 +5,8 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { routing } from '@/i18n/routing';
 import { cspNonce } from '@/lib/csp';
+import { PUBLIC_URL } from '@/lib/env';
+import { social } from '@/lib/metadata';
 import '../globals.css';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -13,8 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: t('title'),
     description: t('description'),
-    metadataBase: new URL(process.env.NOERGO_PUBLIC_URL ?? 'http://localhost:3041'),
+    metadataBase: new URL(PUBLIC_URL),
     icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
+    ...(hasLocale(routing.locales, locale) ? social(locale, { title: t('title'), description: t('description'), alt: t('ogAlt') }) : {}),
   };
 }
 
