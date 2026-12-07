@@ -1,5 +1,6 @@
 import { sql, type Db } from '@noergo/core/db';
 import { LIMITS } from '@noergo/core/limits';
+import { purgeTrash } from '@noergo/core/trash';
 
 /**
  * Maintenance across workspaces. Runs with the jobs role, the only one that bypasses
@@ -83,6 +84,16 @@ export const JOBS: Job[] = [
             DELETE FROM oidc_payloads c USING stale WHERE c.type = 'Client' AND c.id = stale.id RETURNING 1)
           SELECT count(*)::int AS n FROM gone`,
       ),
+  },
+  {
+    // What has been in the trash longer than LIMITS.trashDays goes for good, with what hangs
+    // from it; note_count and storage_bytes drop by what went (packages/core/src/trash.ts).
+    name: 'trash',
+    everyMs: 6 * 60 * 60_000,
+    run: async (db) => {
+      const p = await purgeTrash(db, BATCH);
+      return p.notes + p.lanes + p.boards + p.links + p.layouts + p.shares + p.attachments;
+    },
   },
   {
     // The security log keeps IPs and user agents: 90 days, then the row goes.
