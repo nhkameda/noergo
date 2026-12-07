@@ -106,6 +106,7 @@ export function Workspace({
         // A link turned off, or a session gone while editing: the page itself tells what is left.
         () => (shared ? window.location.reload() : window.location.assign(signInHref)),
         shared ? { api: `/api/shared/${shared.token}`, cache: false, readOnly: !shared.canEdit } : undefined,
+        { offlineCopy: (title) => t('offlineCopyTitle', { title }) },
       ),
   );
   const [actions] = useState(() => new Actions(store));

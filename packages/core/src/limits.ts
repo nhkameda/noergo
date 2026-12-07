@@ -42,6 +42,13 @@ export const LIMITS = {
   /** How long the change log is kept: SSE resume window and activity feed. */
   changesResumeDays: 7,
   changesRetentionDays: 90,
+  /**
+   * How long the server keeps an op's receipt, its only guard against applying an op twice
+   * (a retry answers from it). A browser resends what it never saw answered, after a reload
+   * or a long time offline too; after a reload it sends nothing queued longer ago than this
+   * less a day (web store.ts). Shorten one only with the other.
+   */
+  receiptDays: 30,
   trashDays: 30,
   /** Live share links of one workspace (two per board or thought at most). */
   sharesPerWorkspace: 500,

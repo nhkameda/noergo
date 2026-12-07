@@ -124,7 +124,7 @@ export class FakeServer {
 
   private apply(opId: string, op: Op): OpOutcome {
     if (op.type === 'note.create') {
-      this.notes.set(op.id, { ...noteDto(op.id, op.body ?? ''), title: op.title });
+      this.notes.set(op.id, { ...noteDto(op.id, op.body ?? ''), title: op.title, laneId: op.laneId, ...(op.place && 'position' in op.place ? { position: op.place.position } : {}) });
       return this.applied(opId, op.id);
     }
     if (op.type !== 'note.update' || op.bodyPatch === undefined) throw new Error(`the fake server does not know ${op.type}`);
