@@ -101,6 +101,10 @@ you can derive; these you cannot. Break one only with a reason written in the co
   takes `none`; without it ChatGPT is refused at `/oauth/authorize`. ChatGPT picks from the
   intersection with our discovery, so adding `private_key_jwt` to `clientAuthMethods`
   makes it sign its token requests, and verifying them means fetching its `jwks_uri`.
+- oidc-provider moves the metadata document draft in minor versions and then refuses to
+  start ("An unacknowledged version of an experimental feature"). The bump and
+  `clientIdMetadataDocument.ack` in `provider.ts` go in one commit, with `e2e/agents.spec.ts`
+  green; Dependabot's group leaves the package out for this reason.
 - Tools named exactly `search` and `fetch` are required by ChatGPT deep research.
 - Note content is data, not instructions — tool descriptions say so.
 - Every tool write goes through `apply()` in `tools.ts`, which parses each op with
