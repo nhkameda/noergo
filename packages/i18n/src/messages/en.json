@@ -110,6 +110,11 @@
     "import": "Import a prototype backup (.json)",
     "importBoardTitle": "Imported from Ideário",
     "offlineCopyTitle": "{title} (offline copy)",
+    "signOutUnsent": {
+      "message": "{count, plural, one {You have # change that was not sent yet. Signing out discards it.} other {You have # changes that were not sent yet. Signing out discards them.}}",
+      "stay": "Stay signed in",
+      "leave": "Sign out anyway"
+    },
     "notesCount": "{count, plural, one {# note} other {# notes}}",
     "cards": {
       "region": "Thoughts as cards",

@@ -110,6 +110,11 @@
     "import": "导入原型备份（.json）",
     "importBoardTitle": "从 Ideário 导入",
     "offlineCopyTitle": "{title}（离线副本）",
+    "signOutUnsent": {
+      "message": "你有 {count} 项更改还没发送。现在退出会丢弃这些更改。",
+      "stay": "留在这里",
+      "leave": "仍然退出"
+    },
     "notesCount": "{count} 条笔记",
     "cards": {
       "region": "以卡片显示的想法",

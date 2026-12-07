@@ -132,6 +132,24 @@ describe('one stored queue per tab', () => {
   });
 });
 
+describe('changes not sent yet, before signing out', () => {
+  it('are counted across this person’s tabs, open and closed, each op once, and only theirs', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const { a, b } = await twoTabsOffline();
+    expect(await a.unsentCount()).toBe(0);
+    a.dispatch(create(1));
+    b.dispatch([create(2), create(3)]);
+    await until(() => queuedOn().length === 3, 'both queues on the device');
+    // A closed tab's queue, and the old shared key holding one of its ops again.
+    idb.set('queue:u1:00000000-0000-4000-8000-00000000dead', [stored(4), stored(5)]);
+    idb.set('queue:u1', [stored(4)]);
+    idb.set('queue:u2:00000000-0000-4000-8000-00000000beef', [stored(6)]);
+    expect(await a.unsentCount()).toBe(5);
+    expect(await b.unsentCount()).toBe(5);
+  });
+});
+
 describe('the age of a queued op', () => {
   it('queues merge by when each op was queued, each in its own order even if the clock went back', () => {
     const op = (opId: string, at?: number): Pending => ({ opId, op: create(1), ...(at === undefined ? {} : { at }) });

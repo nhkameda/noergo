@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isComposing, useWorkspace } from './context';
 import { IconMore, IconSizeLarge, IconSizeSmall } from './icons';
@@ -36,6 +36,60 @@ export function Menu({ label, children, icon = <IconMore />, className = 'w-icon
         {children(() => document.getElementById(id)?.hidePopover())}
       </div>
     </>
+  );
+}
+
+/**
+ * Asks before something that throws work away and cannot be undone: a modal dialog in the
+ * top layer, the choice that keeps everything focused first. Esc, a click outside and that
+ * choice close it; the other runs `onProceed` (a form action: it may call a server action).
+ */
+export function Confirm({ label, message, keep, proceed, onKeep, onProceed }: { label: string; message: string; keep: string; proceed: string; onKeep: () => void; onProceed: () => Promise<void> }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const said = useId();
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="w-confirm"
+      role="alertdialog"
+      aria-label={label}
+      aria-describedby={said}
+      onClose={onKeep}
+      onCancel={(e) => busy && e.preventDefault()}
+      onClick={(e) => !busy && e.target === dialog.current && dialog.current?.close()}
+    >
+      {/* The box fills the dialog: a click that lands on the dialog itself is on the backdrop. */}
+      <div className="w-confirm__box">
+        <p id={said} className="w-confirm__text">
+          {message}
+        </p>
+        <form
+          className="w-confirm__actions"
+          action={async () => {
+            setBusy(true);
+            try {
+              await onProceed();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <button type="button" className="nr-btn nr-btn--sm nr-btn--fantasma" disabled={busy} autoFocus onClick={() => dialog.current?.close()}>
+            {keep}
+          </button>
+          <button type="submit" className="nr-btn nr-btn--sm nr-btn--perigo" disabled={busy}>
+            {proceed}
+          </button>
+        </form>
+      </div>
+    </dialog>
   );
 }
 
