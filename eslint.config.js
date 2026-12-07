@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/', '**/.next/', '**/dist/', '**/coverage/', 'prototipo/', 'logo/', '_privado/', '.data/', '**/next-env.d.ts'],
+    ignores: ['**/node_modules/', '**/.next/', '**/dist/', '**/coverage/', 'prototipo/', 'logo/', '_privado/', '.data/', '.claude/worktrees/', '**/next-env.d.ts'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
