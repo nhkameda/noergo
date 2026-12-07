@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { freshUser, lane, newBoard, settled, signIn } from './helpers';
 
 const sharePanel = (page: Page) => page.locator('.w-share:popover-open');
@@ -115,6 +115,35 @@ test('an edit link lets a signed-in person change the thought, and asks the othe
   await page.getByRole('button', { name: 'Columns' }).click();
   await expect(lane(page, 'Inbox').locator('.w-card', { hasText: 'Written by a guest' })).toBeVisible();
   await other.close();
+});
+
+test('on a view link one tap on an idea opens its note, on a phone too @mobile', async ({ page, browser, hasTouch }) => {
+  const press = (l: Locator) => (hasTouch ? l.tap() : l.click());
+  // The owner shares from a computer; the visitor is this page.
+  const host = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+  const owner = await host.newPage();
+  await signIn(owner, freshUser('lender'));
+  await lane(owner, 'Inbox').getByRole('button', { name: 'Thought “Inbox”: more actions' }).click();
+  await owner.getByRole('button', { name: 'Share…' }).click();
+  const url = await makeLink(owner, 'Can view');
+  await host.close();
+
+  await page.goto(url);
+  const node = (text: string) => page.locator('.w-map__node', { hasText: text });
+  await expect(node('Welcome to noergo')).toBeInViewport();
+  await press(node('Welcome to noergo'));
+  const welcome = page.getByRole('dialog', { name: 'Welcome to noergo' });
+  await expect(welcome).toContainText('Write the way you think.');
+  // It stays open: what a tap opened is not taken back by the idea it selected.
+  await page.waitForTimeout(300);
+  await expect(welcome).toBeVisible();
+  await press(welcome.getByRole('button', { name: 'Close' }));
+  await expect(welcome).toHaveCount(0);
+
+  // Another idea, first tap too.
+  await expect(node('Quick capture')).toBeInViewport();
+  await press(node('Quick capture'));
+  await expect(page.getByRole('dialog', { name: 'Quick capture' })).toContainText('The capture bar drops everything into this thought.');
 });
 
 test('on a view link the visitor folds and opens for themselves: the red counts, fold all, levels', async ({ page, browser }) => {
