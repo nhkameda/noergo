@@ -41,6 +41,14 @@ export function vscodeLink(server: string): string {
   return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER_NAME, type: 'http', url: server }))}`;
 }
 
+/**
+ * The same link for a web page: vscode.dev hands it to the editor and says so when the
+ * editor is not installed, where a bare `vscode:` link would do nothing.
+ */
+export function vscodeWebLink(server: string): string {
+  return `https://vscode.dev/redirect?url=${encodeURIComponent(vscodeLink(server))}`;
+}
+
 export function claudeCodeCommand(server: string): string {
   return `claude mcp add --transport http ${SERVER_NAME} ${server}`;
 }

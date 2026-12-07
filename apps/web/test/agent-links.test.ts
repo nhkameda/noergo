@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { antigravityCommand, claudeCodeCommand, claudeConnectorLink, grokBuildLink, mcpJson, mcpServerUrl, vscodeLink } from '@/lib/agent-links';
+import { antigravityCommand, claudeCodeCommand, claudeConnectorLink, grokBuildLink, mcpJson, mcpServerUrl, vscodeLink, vscodeWebLink } from '@/lib/agent-links';
 
 describe('install links for agents', () => {
   const server = mcpServerUrl('https://notes.example.com');
@@ -33,6 +33,10 @@ describe('install links for agents', () => {
     const link = vscodeLink(server);
     expect(link.startsWith('vscode:mcp/install?%7B')).toBe(true);
     expect(JSON.parse(decodeURIComponent(link.slice('vscode:mcp/install?'.length)))).toEqual({ name: 'noergo', type: 'http', url: 'https://notes.example.com/mcp' });
+    // On a web page it travels inside vscode.dev's redirect, whole.
+    const web = new URL(vscodeWebLink(server));
+    expect(web.origin + web.pathname).toBe('https://vscode.dev/redirect');
+    expect(web.searchParams.get('url')).toBe(link);
   });
 
   it('write the commands and the mcp.json entry with the same address', () => {

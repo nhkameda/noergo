@@ -54,7 +54,7 @@ export function ClientCard({
       ))}
       {secondary && (
         <p style={{ margin: 0, fontSize: 'var(--nr-text-sm)' }}>
-          <a href={secondary.href} {...external(secondary.href)}>
+          <a href={secondary.href} {...external(secondary.href)} style={{ color: 'var(--nr-primary)', textUnderlineOffset: '0.2em' }}>
             {secondary.label}
           </a>
         </p>

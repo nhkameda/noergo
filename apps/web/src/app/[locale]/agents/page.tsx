@@ -18,7 +18,7 @@ import {
   grokBuildLink,
   mcpJson,
   mcpServerUrl,
-  vscodeLink,
+  vscodeWebLink,
 } from '@/lib/agent-links';
 import { PUBLIC_URL } from '@/lib/env';
 
@@ -50,6 +50,10 @@ export default async function AgentsPage({ params }: { params: Promise<{ locale:
   const userId = (await auth())?.user?.id ?? null;
   const [allowed, access] = userId ? await Promise.all([agentAccessAllowed(userId), listAgentAccess(userId)]) : [false, null];
 
+  // Someone with an agent or a token comes back to see or end them: those go first. For
+  // everyone else the page starts with how to connect.
+  const returning = !!access && (access.connections.length > 0 || access.tokens.length > 0);
+
   const fact = (client: string, key: 'plans' | 'writes' | 'phone') => ({ label: t(`facts.${key}`), text: t(`clients.${client}.${key}`) });
   const name = (client: string) => ({ id: client, name: t(`clients.${client}.name`), where: t(`clients.${client}.where`) });
 
@@ -69,6 +73,8 @@ export default async function AgentsPage({ params }: { params: Promise<{ locale:
           <CopyField id="nr-server-url" label={t('serverUrl')} value={url} />
           {userId && !allowed && <Callout tone="warning">{t('notEnabled')}</Callout>}
         </section>
+
+        {access && returning && <AgentAccess initial={access} canCreate={allowed} />}
 
         <section style={{ display: 'grid', gap: '1rem' }} aria-labelledby="nr-how">
           <div style={{ display: 'grid', gap: '0.25rem' }}>
@@ -110,7 +116,7 @@ export default async function AgentsPage({ params }: { params: Promise<{ locale:
             copies={[{ label: t('clients.grokBuild.config'), value: mcpJson(url) }]}
             facts={[fact('grokBuild', 'writes')]}
           />
-          <ClientCard {...name('vscode')} action={{ href: vscodeLink(url), label: t('clients.vscode.action') }} steps={t('clients.vscode.steps')} />
+          <ClientCard {...name('vscode')} action={{ href: vscodeWebLink(url), label: t('clients.vscode.action') }} steps={t('clients.vscode.steps')} />
           <ClientCard {...name('antigravity')} copies={[{ label: t('command'), value: antigravityCommand(url) }]} steps={t('clients.antigravity.steps')} />
           <ClientCard
             {...name('gemini')}
@@ -143,9 +149,8 @@ export default async function AgentsPage({ params }: { params: Promise<{ locale:
           </ul>
         </section>
 
-        {access ? (
-          <AgentAccess initial={access} canCreate={allowed} />
-        ) : (
+        {access && !returning && <AgentAccess initial={access} canCreate={allowed} />}
+        {!access && (
           <section className="nr-card" style={{ display: 'grid', gap: '0.75rem', padding: '1.5rem', justifyItems: 'start' }}>
             <p>{t('signInToManage')}</p>
             <a className="nr-btn nr-btn--primario" href={signIn}>
