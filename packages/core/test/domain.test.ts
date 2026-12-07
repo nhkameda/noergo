@@ -8,8 +8,8 @@ import { executeOps, type OpOutcome } from '../src/ops/execute';
 import type { Op } from '../src/ops/schema';
 import { readFile, storeImage } from '../src/files';
 import { LIMITS } from '../src/limits';
-import { changesSince, getNote, search, snapshot } from '../src/read';
-import { closePools, newAccount, pools, testDb } from './fixtures';
+import { activity, changesSince, getNote, search, snapshot } from '../src/read';
+import { closePools, newAccount, pools, recordingDb, testDb } from './fixtures';
 
 /** SQLSTATE insufficient_privilege, raised when a row fails a row-level security policy. */
 const RLS_VIOLATION = '42501';
@@ -170,6 +170,86 @@ describe.skipIf(!testDb)('database', () => {
       const a = await newAccount();
       const s = await snapshot(a.workspaceId, pools().app);
       expect(await changesSince(a.workspaceId, s.seq + 5, 500, pools().app)).toEqual({ reset: true });
+    });
+
+    it('cuts a page by bytes in the database, says there is more, and the next page goes on without a gap', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const s = await snapshot(a.workspaceId, app);
+      const note = s.notes[0]!;
+      for (let i = 0; i < 6; i++) applied((await run(a.ctx, { type: 'note.update', id: note.id, appendText: String(i).repeat(3000) }))[0]);
+      const sizes = await withWorkspace(
+        a.workspaceId,
+        (tx) => tx.selectFrom('changes').select(['seq', sql<number>`octet_length(effects::text)`.as('size')]).where('workspace_id', '=', a.workspaceId).where('seq', '>', s.seq).orderBy('seq').execute(),
+        { db: app },
+      );
+      expect(sizes).toHaveLength(6);
+      // Room for two changes: the third would start at the budget.
+      const budget = sizes[0]!.size + sizes[1]!.size;
+      const rec = recordingDb();
+      try {
+        const first = await changesSince(a.workspaceId, s.seq, 500, rec.db, budget);
+        if (first.reset) throw new Error('unexpected reset');
+        expect(first.changes.map((c) => c.seq)).toEqual([s.seq + 1, s.seq + 2]);
+        expect(first.more).toBe(true);
+        // The rows past the budget never left PostgreSQL.
+        const read = rec.received.filter((r) => r.rows.some((row) => 'effects' in row)).flatMap((r) => r.rows);
+        expect(read.map((row) => row.seq)).toEqual([s.seq + 1, s.seq + 2]);
+      } finally {
+        await rec.db.destroy();
+      }
+
+      const seen: number[] = [];
+      let from = s.seq;
+      for (let pages = 0; pages < 10; pages++) {
+        const page = await changesSince(a.workspaceId, from, 500, app, budget);
+        if (page.reset) throw new Error('unexpected reset');
+        seen.push(...page.changes.map((c) => c.seq));
+        from = page.seq;
+        if (!page.more) break;
+      }
+      expect(seen).toEqual(sizes.map((r) => r.seq));
+      expect(from).toBe(s.seq + 6);
+    });
+
+    it('sends a change larger than the whole budget alone, so the stream still moves on', async () => {
+      const a = await newAccount();
+      const { app } = pools();
+      const s = await snapshot(a.workspaceId, app);
+      const note = s.notes[0]!;
+      for (let i = 0; i < 3; i++) applied((await run(a.ctx, { type: 'note.update', id: note.id, appendText: String(i).repeat(3000) }))[0]);
+      const seen: number[] = [];
+      let from = s.seq;
+      for (let pages = 0; pages < 10; pages++) {
+        const page = await changesSince(a.workspaceId, from, 500, app, 1);
+        if (page.reset) throw new Error('unexpected reset');
+        expect(page.changes.length).toBeLessThanOrEqual(1);
+        seen.push(...page.changes.map((c) => c.seq));
+        from = page.seq;
+        if (!page.more) break;
+      }
+      expect(seen).toEqual([s.seq + 1, s.seq + 2, s.seq + 3]);
+    });
+
+    it('reads only titles for the activity feed, never bodies', async () => {
+      const a = await newAccount();
+      const lane = (await snapshot(a.workspaceId, pools().app)).lanes[0]!.id;
+      const id = newId();
+      await run(a.ctx, { type: 'note.create', id, laneId: lane, title: 'Long one', body: 'q'.repeat(20_000) });
+      await run(a.ctx, { type: 'note.update', id, appendText: 'r'.repeat(20_000) });
+      const rec = recordingDb();
+      try {
+        const items = await activity(a.workspaceId, { limit: 2 }, rec.db);
+        expect(items.map((i) => [i.op, i.title])).toEqual([
+          ['note.update', 'Long one'],
+          ['note.create', 'Long one'],
+        ]);
+        const read = JSON.stringify(rec.received.map((r) => r.rows));
+        expect(read).not.toContain('qqqqqqqqqq');
+        expect(read).not.toContain('rrrrrrrrrr');
+      } finally {
+        await rec.db.destroy();
+      }
     });
   });
 

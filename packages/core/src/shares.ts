@@ -9,7 +9,7 @@ import { LIMITS } from './limits';
 import type { ChangeEffect } from './ops/apply';
 import { executeOps, type OpOutcome } from './ops/execute';
 import type { Envelope, NodeRef, Op } from './ops/schema';
-import type { ChangeRow, NoteDetail, Snapshot } from './read';
+import { changePage, type ChangeRow, type NoteDetail, type Snapshot } from './read';
 
 /**
  * Links that open one board, or one thought, to whoever holds them: to look at it, or
@@ -392,8 +392,10 @@ export type SharedChangesPage = { gone: true } | { gone: false; reset: true } | 
 /**
  * The changes after `since`, as the link sees them. Every seq is there, so the client
  * notices no gap; a change it may not see arrives empty, without who made it or what.
+ * A page is cut by count and by bytes like the owner's (changePage), before the cut to
+ * the link: a change outside it still weighs on the page, so seqs stay contiguous.
  */
-export async function sharedChangesSince(link: SharedLink, since: number, limit = 500, db?: Db): Promise<SharedChangesPage> {
+export async function sharedChangesSince(link: SharedLink, since: number, limit = 500, db?: Db, bytes: number = LIMITS.changesPageBytes): Promise<SharedChangesPage> {
   const ws = link.workspaceId;
   return withWorkspace(
     ws,
@@ -403,15 +405,7 @@ export async function sharedChangesSince(link: SharedLink, since: number, limit 
       const seq = (await tx.selectFrom('workspaces').select('seq').where('id', '=', ws).executeTakeFirstOrThrow()).seq;
       if (since > seq) return { gone: false, reset: true };
       if (since === seq) return { gone: false, reset: false, seq, changes: [], more: false };
-      const rows = await tx
-        .selectFrom('changes as c')
-        .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'c.actor_id').onRef('a.workspace_id', '=', 'c.workspace_id'))
-        .select(['c.seq', 'c.op', 'c.actor_id', 'c.created_at', 'c.effects', 'a.kind', 'a.label'])
-        .where('c.workspace_id', '=', ws)
-        .where('c.seq', '>', since)
-        .orderBy('c.seq')
-        .limit(limit)
-        .execute();
+      const { rows, more } = await changePage(tx, ws, since, limit, bytes);
       const first = rows[0];
       const windowStart = Date.now() - LIMITS.changesResumeDays * 86_400_000;
       if (!first || first.seq !== since + 1 || new Date(first.created_at).getTime() < windowStart) return { gone: false, reset: true };
@@ -449,7 +443,7 @@ export async function sharedChangesSince(link: SharedLink, since: number, limit 
             : { seq: r.seq, op: '', actorId: null, actor: null, createdAt, effects: [] },
         );
       }
-      return { gone: false, reset: false, seq: changes[changes.length - 1]!.seq, changes, more: rows.length === limit };
+      return { gone: false, reset: false, seq: changes[changes.length - 1]!.seq, changes, more };
     },
     { db, snapshot: true },
   );

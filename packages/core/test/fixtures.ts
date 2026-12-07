@@ -1,5 +1,7 @@
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 import { inject } from 'vitest';
-import { createDb, type Db } from '../src/db';
+import { createDb, type Database, type Db } from '../src/db';
 import { ensureActor } from '../src/actors';
 import { withWorkspace } from '../src/db';
 import { newId } from '../src/ids';
@@ -22,6 +24,31 @@ export function pools(): { app: Db; jobs: Db } {
 export async function closePools(): Promise<void> {
   await Promise.all([app?.destroy(), jobs?.destroy()]);
   app = jobs = undefined;
+}
+
+/**
+ * A pool for the runtime role that keeps every row PostgreSQL sends back, to see what a read
+ * brings into this process (not only what it returns). `destroy()` it at the end.
+ */
+export function recordingDb(): { db: Db; received: Array<{ sql: string; rows: Array<Record<string, unknown>> }> } {
+  if (!testDb) throw new Error('no test database');
+  const pool = new pg.Pool({ connectionString: testDb.appUrl, max: 2 });
+  const received: Array<{ sql: string; rows: Array<Record<string, unknown>> }> = [];
+  const recording = {
+    async connect() {
+      const client = await pool.connect();
+      return {
+        async query(text: string, params: unknown[]) {
+          const result = await client.query(text, params);
+          received.push({ sql: text, rows: result.rows });
+          return result;
+        },
+        release: () => client.release(),
+      };
+    },
+    end: () => pool.end(),
+  };
+  return { db: new Kysely<Database>({ dialect: new PostgresDialect({ pool: recording as unknown as pg.Pool }) }), received };
 }
 
 /** A user with a seeded personal workspace, and the context to write as that user. */

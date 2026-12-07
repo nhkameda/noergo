@@ -217,11 +217,46 @@ export interface ChangeRow {
 export type ChangesPage = { reset: true } | { reset: false; seq: number; changes: ChangeRow[]; more: boolean };
 
 /**
+ * The change rows after `since`, in seq order: at most `limit`, and none after the first
+ * row that brings the page to `bytes` of effects (as JSON text). PostgreSQL decides where
+ * the page ends, so a run of huge rows never reaches this process. The first row always
+ * comes, however large, or a stream could never move past it. `more` says the page was cut.
+ *
+ * The sizes are summed only over the rows the limit kept, after it, and each row is
+ * measured once, as it enters the sum of the rows before the next one; the last is not.
+ */
+export async function changePage(tx: Tx, workspaceId: string, since: number, limit: number, bytes: number) {
+  const head = tx
+    .selectFrom('changes as c')
+    .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'c.actor_id').onRef('a.workspace_id', '=', 'c.workspace_id'))
+    .select(['c.seq', 'c.op', 'c.actor_id', 'c.created_at', 'c.effects', 'a.kind', 'a.label'])
+    .where('c.workspace_id', '=', workspaceId)
+    .where('c.seq', '>', since)
+    .orderBy('c.seq')
+    .limit(limit);
+  const ranked = tx
+    .selectFrom(head.as('h'))
+    .selectAll('h')
+    .select([
+      sql<number>`coalesce(sum(octet_length(h.effects::text)) OVER (ORDER BY h.seq ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)`.as('ahead'),
+      sql<number>`count(*) OVER ()`.as('fetched'),
+    ]);
+  const rows = await tx
+    .selectFrom(ranked.as('r'))
+    .select(['r.seq', 'r.op', 'r.actor_id', 'r.created_at', 'r.effects', 'r.kind', 'r.label', 'r.fetched'])
+    .where('r.ahead', '<', bytes)
+    .orderBy('r.seq')
+    .execute();
+  const fetched = rows[0]?.fetched ?? 0;
+  return { rows, more: fetched === limit || rows.length < fetched };
+}
+
+/**
  * Changes after `since`, for a live stream resuming with Last-Event-ID. When the client
  * is too far behind (the change was purged or is older than the resume window) it must
- * reload a snapshot instead.
+ * reload a snapshot instead. A page holds at most `limit` changes and about `bytes` of them.
  */
-export async function changesSince(workspaceId: string, since: number, limit = 500, db?: Db): Promise<ChangesPage> {
+export async function changesSince(workspaceId: string, since: number, limit = 500, db?: Db, bytes: number = LIMITS.changesPageBytes): Promise<ChangesPage> {
   return withWorkspace(
     workspaceId,
     async (tx) => {
@@ -229,15 +264,7 @@ export async function changesSince(workspaceId: string, since: number, limit = 5
       if (!ws) throw notFound('workspace');
       if (since > ws.seq) return { reset: true };
       if (since === ws.seq) return { reset: false, seq: ws.seq, changes: [], more: false };
-      const rows = await tx
-        .selectFrom('changes as c')
-        .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'c.actor_id').onRef('a.workspace_id', '=', 'c.workspace_id'))
-        .select(['c.seq', 'c.op', 'c.actor_id', 'c.created_at', 'c.effects', 'a.kind', 'a.label'])
-        .where('c.workspace_id', '=', workspaceId)
-        .where('c.seq', '>', since)
-        .orderBy('c.seq')
-        .limit(limit)
-        .execute();
+      const { rows, more } = await changePage(tx, workspaceId, since, limit, bytes);
       const first = rows[0];
       const windowStart = Date.now() - LIMITS.changesResumeDays * 86_400_000;
       if (!first || first.seq !== since + 1 || new Date(first.created_at).getTime() < windowStart) return { reset: true };
@@ -249,7 +276,7 @@ export async function changesSince(workspaceId: string, since: number, limit = 5
         createdAt: new Date(r.created_at).toISOString(),
         effects: (r.effects as ChangeEffect[]).map((e) => e.after),
       }));
-      return { reset: false, seq: changes[changes.length - 1]!.seq, changes, more: rows.length === limit };
+      return { reset: false, seq: changes[changes.length - 1]!.seq, changes, more };
     },
     { db, snapshot: true },
   );
@@ -283,7 +310,8 @@ export async function activity(workspaceId: string, opts: ActivityOptions = {}, 
       let q = tx
         .selectFrom('changes as c')
         .leftJoin('actors as a', (j) => j.onRef('a.id', '=', 'c.actor_id').onRef('a.workspace_id', '=', 'c.workspace_id'))
-        .select(['c.seq', 'c.op', 'c.entity_kind', 'c.entity_id', 'c.actor_id', 'c.created_at', 'c.reverted_by_seq', 'c.effects', 'a.kind', 'a.label'])
+        // Only the title of the first effect: a page of the feed never carries bodies.
+        .select(['c.seq', 'c.op', 'c.entity_kind', 'c.entity_id', 'c.actor_id', 'c.created_at', 'c.reverted_by_seq', 'a.kind', 'a.label', sql<string | null>`c.effects #>> '{0,after,data,title}'`.as('title')])
         .where('c.workspace_id', '=', workspaceId)
         .orderBy('c.seq', 'desc')
         .limit(limit);
@@ -291,20 +319,16 @@ export async function activity(workspaceId: string, opts: ActivityOptions = {}, 
       if (opts.actorKind) q = q.where('a.kind', '=', opts.actorKind);
       if (opts.entityId) q = q.where('c.entity_id', '=', opts.entityId);
       const rows = await q.execute();
-      return rows.map((r) => {
-        const first = (r.effects as ChangeEffect[])[0]?.after;
-        const title = first && 'title' in first.data ? String(first.data.title) : '';
-        return {
-          seq: r.seq,
-          op: r.op,
-          entityKind: r.entity_kind,
-          entityId: r.entity_id,
-          actor: { id: r.actor_id, kind: r.kind ?? null, label: r.label ?? '' },
-          createdAt: new Date(r.created_at).toISOString(),
-          revertedBySeq: r.reverted_by_seq,
-          title,
-        };
-      });
+      return rows.map((r) => ({
+        seq: r.seq,
+        op: r.op,
+        entityKind: r.entity_kind,
+        entityId: r.entity_id,
+        actor: { id: r.actor_id, kind: r.kind ?? null, label: r.label ?? '' },
+        createdAt: new Date(r.created_at).toISOString(),
+        revertedBySeq: r.reverted_by_seq,
+        title: r.title ?? '',
+      }));
     },
     { db, snapshot: true },
   );

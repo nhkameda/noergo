@@ -191,6 +191,36 @@ describe.skipIf(!testDb)('shares', () => {
     expect(await sharedChangesSince(l, seq, 100, app)).toEqual({ gone: false, reset: true });
   });
 
+  it('cuts a page by bytes, outside changes included, and still sends every seq once', async () => {
+    const { owner, ids } = await world();
+    const app = pools().app;
+    const l = await link(owner, 'lane', ids.a, 'view');
+    const since = (await sharedSnapshot(l, app))!.seq;
+    await run(
+      owner.ctx,
+      { type: 'note.update', id: ids.p1, appendText: 'p'.repeat(3000) },
+      { type: 'note.update', id: ids.a1, appendText: 'a'.repeat(3000) },
+      { type: 'note.update', id: ids.p1, appendText: 'q'.repeat(3000) },
+      { type: 'note.update', id: ids.a1, appendText: 'b'.repeat(3000) },
+    );
+    const changes = [];
+    let from = since;
+    for (let pages = 0; pages < 10; pages++) {
+      // A budget of one byte: every change is larger, so each page holds one.
+      const page = await sharedChangesSince(l, from, 100, app, 1);
+      if (page.gone || page.reset) throw new Error(`unexpected ${JSON.stringify(page)}`);
+      expect(page.changes.length).toBeLessThanOrEqual(1);
+      changes.push(...page.changes);
+      from = page.seq;
+      if (!page.more) break;
+    }
+    expect(changes.map((c) => c.seq)).toEqual([since + 1, since + 2, since + 3, since + 4]);
+    expect(changes[0]).toMatchObject({ op: '', effects: [] });
+    expect(changes[1]!.effects[0]).toMatchObject({ kind: 'note', data: { id: ids.a1, body: 'a'.repeat(3000) } });
+    expect(changes[2]).toMatchObject({ op: '', effects: [] });
+    expect(JSON.stringify(changes)).not.toContain('ppp');
+  });
+
   it('a revoked link ends its stream', async () => {
     const { owner, ids } = await world();
     const l = await link(owner, 'board', ids.shared, 'view');
