@@ -130,7 +130,7 @@ export const opSchema = z.discriminatedUnion('type', [
     title: trimmed(LIMITS.noteTitle).optional(),
     body: z.string().max(LIMITS.noteBody).optional(),
     /** diff-match-patch patch text against the body at baseVersion. */
-    bodyPatch: z.string().max(LIMITS.noteBody * 2).optional(),
+    bodyPatch: z.string().max(LIMITS.bodyPatch).optional(),
     appendText: z.string().max(LIMITS.noteBody).optional(),
     replaceText: z.object({ old: z.string().min(1).max(LIMITS.noteBody), new: z.string().max(LIMITS.noteBody) }).optional(),
     url: safeUrl.nullable().optional(),

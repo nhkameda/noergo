@@ -9,6 +9,11 @@ export const LIMITS = {
   laneDescription: 2000,
   noteTitle: 300,
   noteBody: 100_000,
+  /**
+   * A body patch, twice noteBody. Its text percent-encodes every character past ASCII (a
+   * Chinese one takes 9), so a long paste can need more: the web editor then sends the body.
+   */
+  bodyPatch: 200_000,
   url: 2048,
   tags: 50,
   tagLength: 50,

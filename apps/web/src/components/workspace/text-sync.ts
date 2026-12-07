@@ -1,5 +1,6 @@
 import type { NoteDto } from '@noergo/core/dto';
 import { newId } from '@noergo/core/ids';
+import { LIMITS } from '@noergo/core/limits';
 import type { Op } from '@noergo/core/ops/schema';
 import { diff_match_patch } from 'diff-match-patch';
 import type { Outcome, WorkspaceStore } from './store';
@@ -8,7 +9,8 @@ import type { Outcome, WorkspaceStore } from './store';
  * Body edits travel as diff-match-patch patches against the version the editor started
  * from, so a person typing and an agent appending to the same note both keep their words.
  * The server applies the patch exactly, then fuzzily; the editor rebases what is still
- * unsent onto whatever body comes back.
+ * unsent onto whatever body comes back. A patch too long for the schema (a long paste in
+ * Chinese) goes as the whole body, which applies only over the version it names.
  */
 const dmp = new diff_match_patch();
 
@@ -104,12 +106,12 @@ export class BodySync {
     const text = this.field.value;
     const last = this.out.at(-1);
     if (text === (last?.to ?? this.body)) return;
-    if (last && this.store.revise(last.opId, this.patch(this.out.at(-2)?.to ?? this.body, text), { body: text })) {
+    if (last && this.store.revise(last.opId, this.edit(this.out.at(-2)?.to ?? this.body, text), { body: text })) {
       last.to = text;
       return;
     }
     const entry: Queued = { opId: newId(), to: text };
-    const [outcome] = this.store.dispatch(this.patch(last?.to ?? this.body, text), { local: { body: text }, quiet: true, opId: entry.opId });
+    const [outcome] = this.store.dispatch(this.edit(last?.to ?? this.body, text), { local: { body: text }, quiet: true, opId: entry.opId });
     this.out.push(entry);
     void outcome!.then((r) => this.answered(entry, r));
   }
@@ -124,9 +126,19 @@ export class BodySync {
     if (text !== local) this.field.replace(local, text);
   }
 
-  private patch(from: string, to: string): Op {
-    // The server reads baseVersion only for a whole body; a note still being created is at 0, which the schema refuses.
-    return { type: 'note.update', id: this.noteId, ...(this.version > 0 ? { baseVersion: this.version } : {}), bodyPatch: makePatch(from, to) };
+  /**
+   * The op that takes the body from `from` to `to`: a patch, or the whole text when the
+   * patch is longer than the schema takes (it percent-encodes every character past ASCII,
+   * so a long Chinese paste makes one). The whole text goes against the version this editor
+   * last saw confirmed, never a guess at what the edits still out will make it: if anything
+   * changed the note since, even those edits, the answer is a conflict, merged as any.
+   */
+  private edit(from: string, to: string): Op {
+    const bodyPatch = makePatch(from, to);
+    // A note still being created is at 0, which the schema refuses: the create makes it 1.
+    if (bodyPatch.length > LIMITS.bodyPatch) return { type: 'note.update', id: this.noteId, baseVersion: Math.max(1, this.version), body: to };
+    // The server reads baseVersion only for a whole body.
+    return { type: 'note.update', id: this.noteId, ...(this.version > 0 ? { baseVersion: this.version } : {}), bodyPatch };
   }
 
   private answered(entry: Queued, r: Outcome): void {
@@ -149,9 +161,10 @@ export class BodySync {
       const merged = rebase(this.body, local, current.body);
       text = merged.text;
       this.carry(at, entry.to, current.body);
+      // Only the version moved (a whole body sent against an older one, a move): nothing to tell.
+      if (current.body !== this.body) this.store.notify({ tone: merged.clean ? 'info' : 'error', key: merged.clean ? 'merged' : 'conflict' });
       this.body = current.body;
       this.version = current.version;
-      this.store.notify({ tone: merged.clean ? 'info' : 'error', key: merged.clean ? 'merged' : 'conflict' });
     } else {
       // Refused or dropped: the body stays as it was, and the text stays on screen.
       this.carry(at, entry.to, this.out[at - 1]?.to ?? this.body);

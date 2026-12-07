@@ -10,7 +10,8 @@ import { vi } from 'vitest';
  * What the workspace store needs from a browser, without one: IndexedDB (through a mock of
  * idb-keyval, whose module the test replaces with `idbKeyval`), fetch, EventSource and the
  * online and offline events. A server applies body patches as packages/core does (exactly,
- * then fuzzily, a conflict when a hunk fails) and keeps a receipt per opId it applied.
+ * then fuzzily, a conflict when a hunk fails), a whole body only over the version it names,
+ * and keeps a receipt per opId it applied.
  */
 
 /** IndexedDB, shared by every store of a test: a reload is a new store over the same map. */
@@ -76,6 +77,10 @@ export class FakeServer {
   mode: 'up' | 'down' | 'lost' | number = 'up';
   /** What GET /api/auth/session answers about the person. */
   session: 'signed-in' | 'none' = 'signed-in';
+  /** The largest POST /api/ops it reads, in UTF-8 bytes (the server's 2 MB, or a proxy's less): larger answers 413. */
+  maxBytes = 2 * 1024 * 1024;
+  /** Each POST /api/ops that arrived: its size in bytes and its opIds, a refused one too. */
+  requests: Array<{ bytes: number; opIds: string[]; status: number }> = [];
 
   constructor(bodies: Record<string, string> = { [NOTE]: '' }) {
     for (const [id, body] of Object.entries(bodies)) this.notes.set(id, noteDto(id, body));
@@ -111,7 +116,12 @@ export class FakeServer {
     if (url.endsWith('/snapshot')) return Response.json(this.snapshot());
     if (url.endsWith('/ops')) {
       if (typeof this.mode === 'number') return Response.json({ error: { code: 'x', message: 'x' } }, { status: this.mode });
-      const { ops } = JSON.parse(String(init?.body)) as { ops: Array<{ opId: string; op: Op }> };
+      const text = String(init?.body);
+      const { ops } = JSON.parse(text) as { ops: Array<{ opId: string; op: Op }> };
+      const bytes = new TextEncoder().encode(text).length;
+      const status = bytes > this.maxBytes ? 413 : 200;
+      this.requests.push({ bytes, opIds: ops.map((o) => o.opId), status });
+      if (status === 413) return Response.json({ error: { code: 'too_large', message: 'too large' } }, { status });
       const results = ops.map(({ opId, op }) => {
         this.received.push(opId);
         return this.receipts.get(opId) ?? this.apply(opId, op);
@@ -127,11 +137,14 @@ export class FakeServer {
       this.notes.set(op.id, { ...noteDto(op.id, op.body ?? ''), title: op.title, laneId: op.laneId, ...(op.place && 'position' in op.place ? { position: op.place.position } : {}) });
       return this.applied(opId, op.id);
     }
-    if (op.type !== 'note.update' || op.bodyPatch === undefined) throw new Error(`the fake server does not know ${op.type}`);
+    if (op.type !== 'note.update' || (op.bodyPatch === undefined && op.body === undefined)) throw new Error(`the fake server does not know ${op.type}`);
     const cur = this.notes.get(op.id);
     if (!cur) return { opId, status: 'rejected', error: { code: 'not_found', message: 'not found' } };
-    const [text, ok] = dmp.patch_apply(dmp.patch_fromText(op.bodyPatch), cur.body!);
-    if (ok.some((a) => !a)) return { opId, status: 'conflict', error: { code: 'version_conflict', message: 'changed', details: { currentVersion: cur.version, current: cur } } };
+    const conflict: OpOutcome = { opId, status: 'conflict', error: { code: 'version_conflict', message: 'changed', details: { currentVersion: cur.version, current: cur } } };
+    // A whole body applies only over the version it names.
+    if (op.body !== undefined && op.body !== cur.body && op.baseVersion !== cur.version) return conflict;
+    const [text, ok] = op.body !== undefined ? [op.body, []] : dmp.patch_apply(dmp.patch_fromText(op.bodyPatch!), cur.body!);
+    if (ok.some((a) => !a)) return conflict;
     if (text === cur.body) return { opId, status: 'applied', seq: null, result: { id: cur.id, version: cur.version, unchanged: true }, effects: [] };
     this.notes.set(op.id, { ...cur, body: text, bodyLength: text.length, version: cur.version + 1 });
     return this.applied(opId, op.id);

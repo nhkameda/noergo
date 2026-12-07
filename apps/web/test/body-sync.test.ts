@@ -226,6 +226,94 @@ describe('body edits while a save is unanswered', () => {
   });
 });
 
+describe('a long paste in Chinese', () => {
+  // 30,000 characters, a third of what a body holds. In a patch each one takes 9: 270,000.
+  const PASTE = '离线写的长段落'.repeat(5000).slice(0, 30_000);
+  /** Compares long texts without printing them whole. */
+  const same = (a: string | undefined, b: string) => expect(a === b, `${a?.length} characters where ${b.length} were expected`).toBe(true);
+
+  it('is saved: its patch would be longer than the schema takes, so the whole body goes', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const store = await page(server);
+    const e = open(store);
+    type(e, `\n\n${PASTE}`);
+    await synced(store);
+    same(server.body(), `Notes\n\n${PASTE}`);
+    expect(store.getState().notices).toEqual([]);
+    // What is typed after it travels as a patch again.
+    type(e, ' end');
+    await until(() => store.getState().unsynced === 0 && server.body() === e.text.value, 'the next edit');
+    same(e.sync.body, e.text.value);
+  });
+
+  it('pasted offline, it waits on the device as the whole body with its text, and goes after a reload', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const first = await page(server);
+    await until(() => idb.has('snap:u1'), 'the cached snapshot');
+    const e = open(first);
+    net.setOnline(false);
+    type(e, `\n\n${PASTE}`);
+    type(e, ' and more'); // not sent yet: replaced in place, still the whole body
+    await until(() => queued()[0]?.local?.body === e.text.value, 'the edit on the device');
+    expect(queued()).toHaveLength(1);
+    const { op } = queued()[0]!;
+    expect(op.type === 'note.update' && [op.baseVersion, op.bodyPatch, op.body === e.text.value]).toEqual([1, undefined, true]);
+    first.stop();
+
+    const second = await page(server);
+    net.setOnline(true);
+    await synced(second);
+    same(server.body(), `Notes\n\n${PASTE} and more`);
+  });
+
+  it('pasted while an earlier save is unanswered: the note moved on, so it is merged in silence and saved again', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const store = await page(server);
+    const e = open(store);
+    type(e, ' one'); // goes out at once
+    type(e, `\n\n${PASTE}`); // a new op, against version 1: the first one makes it 2
+    await until(() => server.body() === e.text.value && store.getState().unsynced === 0, 'the paste on the server');
+    same(server.body(), `Notes one\n\n${PASTE}`);
+    expect(store.getState().notices).toEqual([]);
+    same(e.sync.body, e.text.value);
+  });
+
+  it('typed on after it while both are out: the text on screen ends on the server, whole', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const store = await page(server);
+    const e = open(store);
+    server.mode = 'down'; // each attempt goes out and fails: every save is a new op
+    for (const words of [' one', `\n\n${PASTE}`, ' two', ' three']) {
+      type(e, words);
+      net.setOnline(true); // an attempt
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(queued().length).toBe(4);
+    server.mode = 'up';
+    net.setOnline(true);
+    await until(() => server.body() === e.text.value && store.getState().unsynced === 0, 'the whole text on the server');
+    same(server.body(), `Notes one\n\n${PASTE} two three`);
+    same(e.text.value, `Notes one\n\n${PASTE} two three`);
+  });
+
+  it('an agent wrote meanwhile: its words and the paste both stay', async () => {
+    const server = new FakeServer({ [NOTE]: 'Notes' });
+    fakeBrowser(server);
+    const store = await page(server);
+    const e = open(store);
+    net.setOnline(false);
+    type(e, `\n\n${PASTE}`);
+    server.write(NOTE, 'Agent line\n\nNotes');
+    net.setOnline(true);
+    await until(() => server.body() === `Agent line\n\nNotes\n\n${PASTE}`, 'both texts on the server');
+    await until(() => e.text.value === server.body(), 'the agent line on screen');
+  });
+});
+
 describe('store.revise', () => {
   it('replaces an op that has not gone out, never one that has', async () => {
     const server = new FakeServer({ [NOTE]: 'x' });
