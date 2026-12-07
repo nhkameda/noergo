@@ -375,6 +375,29 @@
       }
     },
     "agentWriting": "{name} is writing…",
+    "firstSteps": {
+      "label": "First steps",
+      "button": "First steps: {done} of {total} done",
+      "progress": "{done} of {total}",
+      "progressShort": "{done}/{total}",
+      "lead": "Three steps to see an agent write on your board.",
+      "map": {
+        "title": "Open a mind map",
+        "hint": "Your notes, drawn as a tree.",
+        "action": "Open one"
+      },
+      "connect": {
+        "title": "Connect an agent",
+        "hint": "ChatGPT, Claude or Grok. It takes about a minute.",
+        "action": "Connect"
+      },
+      "ask": {
+        "title": "Ask it for ideas",
+        "hint": "Say this to your assistant and watch the map grow:"
+      },
+      "done": "Done",
+      "hide": "Hide this list"
+    },
     "share": {
       "menu": "Share…",
       "open": "Share “{title}”",

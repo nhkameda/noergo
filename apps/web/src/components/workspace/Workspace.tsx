@@ -1,5 +1,6 @@
 'use client';
 
+import type { FirstSteps as Steps } from '@noergo/core';
 import { LIMITS } from '@noergo/core/limits';
 import { languageNames, locales } from '@noergo/i18n';
 import { useLocale, useTranslations } from 'next-intl';
@@ -15,6 +16,7 @@ import { CustomizePanel, type CustomizeTarget } from './Customize';
 import { Gallery } from './Gallery';
 import { isComposing, isEditable, OWNER, useWorkspace, WorkspaceContext, type Abilities, type ShareTarget, type WorkspaceApi } from './context';
 import { DueList } from './DueList';
+import { FirstSteps } from './FirstSteps';
 import { useFocusHeartbeat } from './focus';
 import { IconCards, IconCheck, IconChevronDown, IconClock, IconColumns, IconEye, IconPencil, IconPlus, IconRedo, IconSearch, IconUndo, IconUser } from './icons';
 import { LaneMap } from './LaneMap';
@@ -26,7 +28,7 @@ import { focusNote } from './NoteCard';
 import { SharePanel, type ShareTargetAt } from './SharePanel';
 import { WorkspaceStore, type WorkspaceState } from './store';
 import { InlineEdit, Menu } from './ui';
-import { LAYOUT } from './view-prefs';
+import { firstStepsPrefs, LAYOUT } from './view-prefs';
 import './workspace.css';
 
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
@@ -83,6 +85,7 @@ export function Workspace({
   sourceUrl,
   signOut,
   shared,
+  steps = null,
 }: {
   userId: string;
   signInHref: string;
@@ -92,6 +95,8 @@ export function Workspace({
   sourceUrl: string;
   signOut?: () => Promise<void>;
   shared?: SharedView;
+  /** The account's first steps with agents; null where it may not connect one (nothing is drawn). */
+  steps?: Steps | null;
 }) {
   const t = useTranslations('app');
   const [store] = useState(
@@ -186,6 +191,15 @@ export function Workspace({
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     setMapLane(null);
   }, [mapLane]);
+
+  // "Open a mind map", the first of the first steps, is done once any map has been open here.
+  const mapId = map?.id;
+  const isShared = !!shared;
+  useEffect(() => {
+    if (!mapId || isShared) return;
+    const opened = firstStepsPrefs(userId).mapOpened;
+    if (opened.read() !== 'yes') opened.write('yes');
+  }, [mapId, isShared, userId]);
 
   useEffect(() => {
     const onPop = () => {
@@ -479,7 +493,14 @@ export function Workspace({
               ),
             )}
           </BoardStrip>
-          {shared ? <SharedBar shared={shared} /> : <AccountMenu store={store} data={data} agentsHref={agentsHref} adminHref={adminHref} sourceUrl={sourceUrl} signOut={signOut!} onImported={showBoard} />}
+          {shared ? (
+            <SharedBar shared={shared} />
+          ) : (
+            <>
+              {steps && data && <FirstSteps userId={userId} steps={steps} data={data} boardId={boardId} agentsHref={agentsHref} onOpenMap={openMap} />}
+              <AccountMenu store={store} data={data} agentsHref={agentsHref} adminHref={adminHref} sourceUrl={sourceUrl} signOut={signOut!} onImported={showBoard} />
+            </>
+          )}
         </header>
 
         {data && can.edit && <Capture data={data} boardId={boardId} inputRef={capture} />}

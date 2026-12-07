@@ -3,7 +3,7 @@ import { COLORS } from '@noergo/core/limits';
 import { opSchema } from '@noergo/core/ops/schema';
 import { describe, expect, it } from 'vitest';
 import { isIdeario, planIdeario, splitText } from '@/components/workspace/import-ideario';
-import { applyEffects, boardsOf, captureLane, colorName, dueNotes, fromSnapshot, localSearch, nearestColor, notesByLane, toSnapshot, withPending, type Data } from '@/components/workspace/model';
+import { applyEffects, boardsOf, captureLane, colorName, dueNotes, fromSnapshot, fullestLane, localSearch, nearestColor, notesByLane, toSnapshot, withPending, type Data } from '@/components/workspace/model';
 import { makePatch, mapCaret, rebase } from '@/components/workspace/text-sync';
 import { Actions, positionAt } from '@/components/workspace/actions';
 import type { WorkspaceStore } from '@/components/workspace/store';
@@ -181,6 +181,23 @@ describe('selectors', () => {
     const noInbox = applyEffects(d, [{ kind: 'lane', data: lane('in', 'b2', { version: 2, deletedAt: T }) }]);
     expect(captureLane(noInbox, 'b2')!.id).toBe('l3');
     expect(captureLane(noInbox, null)!.id).toBe('l1');
+  });
+
+  it('"Open a mind map" picks the thought of the board on screen with the most notes, the first on a tie', () => {
+    const d = data({
+      boards: [board('b1'), board('b2', { position: 'a1' }), board('empty', { position: 'a2' })],
+      lanes: [lane('l1', 'b1'), lane('l2', 'b1', { position: 'a1' }), lane('l3', 'b1', { position: 'a2' }), lane('m1', 'b2'), lane('m2', 'b2', { position: 'a1' })],
+      notes: [note('a', 'l2'), note('b', 'l2'), note('c', 'l3'), note('d', 'l3'), note('gone', 'l3', { deletedAt: T }), note('e', 'm2')],
+    });
+    // l2 and l3 have two live notes each (the trashed one does not count): l2 comes first.
+    expect(fullestLane(d, 'b1')!.id).toBe('l2');
+    expect(fullestLane(d, 'b2')!.id).toBe('m2');
+    // No notes anywhere on it: its first thought.
+    expect(fullestLane(data({ notes: [] }), 'b1')!.id).toBe('l1');
+    // A board without thoughts, or none chosen: the first board that has one.
+    expect(fullestLane(d, 'empty')!.id).toBe('l2');
+    expect(fullestLane(d, null)!.id).toBe('l2');
+    expect(fullestLane(data({ lanes: [], notes: [] }), 'b1')).toBeNull();
   });
 
   it('groups open due notes and skips done or trashed ones', () => {
