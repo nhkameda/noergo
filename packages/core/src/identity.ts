@@ -10,7 +10,8 @@ import { createPersonalWorkspaceIn } from './workspace';
  * The rules, in the order they are applied:
  *   1. A known (provider, subject) pair signs in to the account it is linked to.
  *   2. An address that already has an account may gain a new provider only when that
- *      provider is authoritative for the address (Google, for Gmail and Workspace).
+ *      provider is authoritative for the address (Google, for Gmail and Workspace), and
+ *      such a provider already proved the account's address (email_authoritative_at).
  *      Anything else is refused, never merged: an e-mail claim alone is not proof.
  *   3. A new address creates an account only if the provider verified it, and only
  *      while the signup policy allows it.
@@ -28,7 +29,7 @@ export interface FederatedIdentity {
   email: string | null;
   /** The provider vouches that the person controls the address. */
   emailVerified: boolean;
-  /** Verified, and the provider owns the mailbox itself, so it may join an existing account. */
+  /** Verified, and the provider owns the mailbox itself: it proves an account's address, and may join one it proved. */
   authoritative: boolean;
   name: string;
 }
@@ -129,7 +130,7 @@ export async function signInFederated(identity: FederatedIdentity, policy: SignI
     const linked = await tx
       .selectFrom('accounts as a')
       .innerJoin('users as u', 'u.id', 'a.user_id')
-      .select(['a.id as accountId', 'u.id', 'u.email', 'u.name', 'u.locale', 'u.role', 'u.session_epoch', 'u.deleted_at', 'u.blocked_at'])
+      .select(['a.id as accountId', 'u.id', 'u.email', 'u.name', 'u.locale', 'u.role', 'u.session_epoch', 'u.deleted_at', 'u.blocked_at', 'u.email_authoritative_at'])
       .where('a.provider', '=', identity.provider)
       .where('a.provider_account_id', '=', identity.subject)
       .executeTakeFirst();
@@ -142,21 +143,26 @@ export async function signInFederated(identity: FederatedIdentity, policy: SignI
       if (refused) return refused;
       user = linked;
       await tx.updateTable('accounts').set({ last_login_at: new Date() }).where('id', '=', linked.accountId).execute();
+      // How an account opened before 0015 by Gmail or Workspace gets its address proved.
+      if (identity.authoritative && !linked.email_authoritative_at && email === linked.email.toLowerCase()) {
+        await tx.updateTable('users').set({ email_authoritative_at: new Date() }).where('id', '=', linked.id).execute();
+      }
     } else {
-      const existing = await tx.selectFrom('users').select(['id', 'email', 'name', 'locale', 'role', 'session_epoch', 'deleted_at', 'blocked_at', 'email_verified_at']).where('email', '=', email).executeTakeFirst();
+      const existing = await tx.selectFrom('users').select(['id', 'email', 'name', 'locale', 'role', 'session_epoch', 'deleted_at', 'blocked_at', 'email_authoritative_at']).where('email', '=', email).executeTakeFirst();
       if (existing) {
         const refused = closed(existing);
         if (refused) return refused;
-        // An unverified holder could be a squatter; joining them would hand the squatter
-        // a key to the real owner's account.
-        if (!identity.authoritative || !existing.email_verified_at) return { ok: false, reason: 'account_not_linked' };
+        // Only an owner of the mailbox joins, and only an account whose address such an owner
+        // proved: one opened by any other sign-in may belong to a former holder of the
+        // address (a reassigned Workspace mailbox, a lax IdP), who would keep their key to it.
+        if (!identity.authoritative || !existing.email_authoritative_at) return { ok: false, reason: 'account_not_linked' };
         user = existing;
       } else {
         if (!identity.emailVerified) return { ok: false, reason: 'email_unverified' };
         if (!signupAllowed(policy, email)) return { ok: false, reason: 'signup_closed' };
         user = await tx
           .insertInto('users')
-          .values({ email, email_verified_at: new Date(), name: identity.name, locale })
+          .values({ email, email_verified_at: new Date(), email_authoritative_at: identity.authoritative ? new Date() : null, name: identity.name, locale })
           .returning(['id', 'email', 'name', 'locale', 'role', 'session_epoch'])
           .executeTakeFirstOrThrow();
         created = true;

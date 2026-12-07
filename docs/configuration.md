@@ -53,8 +53,11 @@ proof of owning the mailbox:
 
 - A provider identity, once linked, always signs in to the same account.
 - A new identity joins an existing account with the same e-mail **only through Google**, and
-  only for Gmail and Google Workspace addresses: there Google owns the mailbox. Microsoft and
-  generic OIDC identities never join an existing account; the person is told to use the
+  only for Gmail and Google Workspace addresses: there Google owns the mailbox. It joins only
+  an account whose address Google already proved that way (opened with Google, or signed in
+  with it since): an account opened by Microsoft or generic OIDC may belong to a former
+  holder of the address, who would keep access to it. Microsoft and generic OIDC identities
+  never join an existing account. When the join is refused, the person is told to use the
   method they used first.
 - A new account needs an e-mail the provider verified.
   - **Google:** `email_verified`.

@@ -55,6 +55,8 @@ describe.skipIf(!testDb)('federated sign-in', () => {
   const microsoft = (email: string): FederatedIdentity => microsoftIdentity({ sub: newId(), tid: MICROSOFT_CONSUMER_TENANT, email })!;
   const gmail = () => `${newId()}@gmail.com`;
 
+  const proof = (email: string) => pools().jobs.selectFrom('users').select('email_authoritative_at').where('email', '=', email).executeTakeFirstOrThrow();
+
   async function workspacesOf(userId: string): Promise<number> {
     return withUser(userId, async (tx) => (await tx.selectFrom('workspaces').select('id').where('owner_id', '=', userId).execute()).length, { db: pools().app });
   }
@@ -79,15 +81,70 @@ describe.skipIf(!testDb)('federated sign-in', () => {
     expect(await workspacesOf([...users][0]!)).toBe(1);
   });
 
-  it('lets Google join an existing verified account and refuses Microsoft', async () => {
+  it('never lets Google join an account Microsoft opened, nor Microsoft one Google opened', async () => {
     const email = gmail();
-    const viaMicrosoft = await signInFederated(microsoft(email), OPEN, 'en', pools().app);
-    const viaGoogle = await signInFederated(google(email), OPEN, 'en', pools().app);
-    expect(viaGoogle.ok && viaMicrosoft.ok && viaGoogle.userId === viaMicrosoft.userId).toBe(true);
+    expect(await signInFederated(microsoft(email), OPEN, 'en', pools().app)).toMatchObject({ ok: true, created: true });
+    // Microsoft verified the address once; its holder may have been a former owner of it.
+    expect(await signInFederated(google(email), OPEN, 'en', pools().app)).toEqual({ ok: false, reason: 'account_not_linked' });
 
     const other = gmail();
     await signInFederated(google(other), OPEN, 'en', pools().app);
     expect(await signInFederated(microsoft(other), OPEN, 'en', pools().app)).toEqual({ ok: false, reason: 'account_not_linked' });
+  });
+
+  it('lets an owner of the mailbox join an account another owner of it opened', async () => {
+    for (const [email, extra] of [[gmail(), {}], [`${newId()}@acme.com`, { hd: 'acme.com' }]] as const) {
+      const first = await signInFederated(google(email, extra), OPEN, 'en', pools().app);
+      expect(first).toMatchObject({ ok: true, created: true });
+      expect((await proof(email)).email_authoritative_at).not.toBeNull();
+      // Another Google subject for the same address: a new device login, a re-created Workspace user.
+      const second = await signInFederated(google(email, extra), OPEN, 'en', pools().app);
+      expect(second).toMatchObject({ ok: true, created: false });
+      if (!first.ok || !second.ok) throw new Error('unreachable');
+      expect(second.userId).toBe(first.userId);
+    }
+  });
+
+  it('never joins an account opened by generic OIDC or Microsoft, which prove nothing', async () => {
+    const byOidc = gmail();
+    const oidc = oidcIdentity({ sub: newId(), email: byOidc, email_verified: true })!;
+    expect(await signInFederated(oidc, OPEN, 'en', pools().app)).toMatchObject({ ok: true, created: true });
+    const byMicrosoft = `${newId()}@acme.com`;
+    const work = microsoftIdentity({ sub: newId(), tid: 'tenant', email: byMicrosoft, xms_edov: true })!;
+    expect(await signInFederated(work, OPEN, 'en', pools().app)).toMatchObject({ ok: true, created: true });
+    // Signing in again by them never proves the address either.
+    expect(await signInFederated(oidc, OPEN, 'en', pools().app)).toMatchObject({ ok: true, created: false });
+    expect(await signInFederated(work, OPEN, 'en', pools().app)).toMatchObject({ ok: true, created: false });
+    expect((await proof(byOidc)).email_authoritative_at).toBeNull();
+    expect((await proof(byMicrosoft)).email_authoritative_at).toBeNull();
+    expect(await signInFederated(google(byOidc), OPEN, 'en', pools().app)).toEqual({ ok: false, reason: 'account_not_linked' });
+    expect(await signInFederated(google(byMicrosoft, { hd: 'acme.com' }), OPEN, 'en', pools().app)).toEqual({ ok: false, reason: 'account_not_linked' });
+  });
+
+  it('proves an older account at its owner’s next sign-in, and only then lets another owner join', async () => {
+    const email = gmail();
+    const owner = google(email);
+    const first = await signInFederated(owner, OPEN, 'en', pools().app);
+    if (!first.ok) throw new Error(first.reason);
+    // As an account opened before 0015 stands.
+    await pools().jobs.updateTable('users').set({ email_authoritative_at: null }).where('id', '=', first.userId).execute();
+    expect(await signInFederated(google(email), OPEN, 'en', pools().app)).toEqual({ ok: false, reason: 'account_not_linked' });
+    expect(await signInFederated(owner, OPEN, 'en', pools().app)).toMatchObject({ ok: true, userId: first.userId });
+    expect((await proof(email)).email_authoritative_at).not.toBeNull();
+    expect(await signInFederated(google(email), OPEN, 'en', pools().app)).toMatchObject({ ok: true, userId: first.userId, created: false });
+  });
+
+  it('proves nothing by a linked owner whose address is no longer the account’s', async () => {
+    const email = gmail();
+    const subject = newId();
+    const first = await signInFederated(googleIdentity({ sub: subject, email, email_verified: true })!, OPEN, 'en', pools().app);
+    if (!first.ok) throw new Error(first.reason);
+    await pools().jobs.updateTable('users').set({ email_authoritative_at: null }).where('id', '=', first.userId).execute();
+    // The same Google account, now under another Gmail address: still the same noergo account.
+    const renamed = googleIdentity({ sub: subject, email: gmail(), email_verified: true })!;
+    expect(await signInFederated(renamed, OPEN, 'en', pools().app)).toMatchObject({ ok: true, userId: first.userId });
+    expect((await proof(email)).email_authoritative_at).toBeNull();
+    expect(await signInFederated(google(email), OPEN, 'en', pools().app)).toEqual({ ok: false, reason: 'account_not_linked' });
   });
 
   it('refuses a Google identity that does not own the mailbox', async () => {

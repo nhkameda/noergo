@@ -1,5 +1,8 @@
 import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
+import { createDb } from '../src/db';
+import { googleIdentity, signInFederated } from '../src/identity';
+import { newId } from '../src/ids';
 import { createTestDatabase, dropTestDatabase, migrateTestDatabase, type TestDatabase } from './harness';
 import { testDb } from './fixtures';
 
@@ -141,6 +144,32 @@ describe.skipIf(!testDb)('migrations', () => {
     // A label is a short slug, never a URL.
     await expect(query(db.jobsUrl, `UPDATE users SET signup_ref = 'https://example.test/' WHERE id = $1`, [silent.id])).rejects.toThrow(/check constraint/);
     await query(db.jobsUrl, `UPDATE users SET signup_ref = 'hero' WHERE id = $1`, [silent.id]);
+  });
+
+  it('leaves the accounts from before 0015 unproved until their Gmail or Workspace sign-in comes back', async () => {
+    const db = await createTestDatabase('0014');
+    made.push(db);
+    const email = `${newId()}@gmail.com`;
+    const subject = newId();
+    // Opened by Gmail under 0014: verified, and nothing said who verified it.
+    const [u] = await query<{ id: string }>(db.jobsUrl, `INSERT INTO users (email, email_verified_at) VALUES ($1, now()) RETURNING id`, [email]);
+    await query(db.jobsUrl, `INSERT INTO accounts (user_id, provider, provider_account_id) VALUES ($1, 'google', $2)`, [u!.id, subject]);
+
+    await migrateTestDatabase(db);
+    const proved = async () => (await query<{ at: Date | null }>(db.jobsUrl, 'SELECT email_authoritative_at AS at FROM users WHERE id = $1', [u!.id]))[0]!.at;
+    expect(await proved()).toBeNull();
+
+    const app = createDb(db.appUrl, 2);
+    try {
+      const policy = { signup: 'open', allowlist: [], adminEmails: [] } as const;
+      const another = () => googleIdentity({ sub: newId(), email, email_verified: true })!;
+      expect(await signInFederated(another(), policy, 'en', app)).toEqual({ ok: false, reason: 'account_not_linked' });
+      expect(await signInFederated(googleIdentity({ sub: subject, email, email_verified: true })!, policy, 'en', app)).toMatchObject({ ok: true, userId: u!.id, created: false });
+      expect(await proved()).not.toBeNull();
+      expect(await signInFederated(another(), policy, 'en', app)).toMatchObject({ ok: true, userId: u!.id, created: false });
+    } finally {
+      await app.destroy();
+    }
   });
 
   it('lets the trash purge find what points at a lane, a board or a file by index (0014)', async () => {
