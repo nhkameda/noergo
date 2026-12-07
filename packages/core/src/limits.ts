@@ -20,6 +20,8 @@ export const LIMITS = {
   snapshotBodyInline: 4_000,
   /** A page of the change log ends once its effects reach this many bytes as JSON text (its first change always comes). */
   changesPageBytes: 4 * 1024 * 1024,
+  /** A rename rewrites [[Old title]] in other notes whose bodies hold at most this many characters together, per op. */
+  renameRewriteChars: 1_000_000,
   excerpt: 280,
   searchResults: 50,
   /** Ideas an agent reads of one thought at once (get_thought). */
