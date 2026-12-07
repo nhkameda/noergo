@@ -1,7 +1,7 @@
 import { sql, withWorkspace, type Db, type Tx } from './db';
 import type { ActorKind } from './db/types';
 import { boardDto, excerptOf, laneDto, layoutDto, linkDto, noteDto, type BoardDto, type Effect, type LaneDto, type LayoutDto, type LinkDto, type NoteDto } from './dto';
-import { notFound } from './errors';
+import { DomainError, notFound } from './errors';
 import { LIMITS } from './limits';
 import type { ChangeEffect } from './ops/apply';
 
@@ -121,6 +121,29 @@ const CJK = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/;
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
+ * Searches of one workspace run one at a time in this process. A short or CJK query reads
+ * every body of the workspace (no index covers it), seconds on a large one, and each search
+ * holds a pooled connection: run side by side, one person's searches could hold them all.
+ * The others wait their turn, and past SEARCHES_WAITING a search is refused as rate_limited.
+ */
+const SEARCHES_WAITING = 16;
+const searching = new Map<string, { last: Promise<unknown>; count: number }>();
+
+async function oneAtATime<T>(workspaceId: string, fn: () => Promise<T>): Promise<T> {
+  const queue = searching.get(workspaceId) ?? { last: Promise.resolve(), count: 0 };
+  if (queue.count > SEARCHES_WAITING) throw new DomainError('rate_limited', 'too many searches at once');
+  const mine = queue.last.catch(() => undefined).then(fn);
+  queue.last = mine;
+  queue.count++;
+  searching.set(workspaceId, queue);
+  try {
+    return await mine;
+  } finally {
+    if (--queue.count === 0) searching.delete(workspaceId);
+  }
+}
+
+/**
  * Full-text search over title (A), tags (B) and body (C), accent-insensitive, plus
  * trigram similarity on titles for typos. Chinese and Japanese have no spaces between
  * words, so the 'simple' parser cannot split them; those queries, and very short ones,
@@ -130,7 +153,7 @@ export async function search(workspaceId: string, query: string, opts: SearchOpt
   const q = query.trim().slice(0, 200);
   const limit = Math.min(Math.max(opts.limit ?? 20, 1), LIMITS.searchResults);
   if (!q && !opts.tags?.length) return [];
-  return withWorkspace(
+  return oneAtATime(workspaceId, () => withWorkspace(
     workspaceId,
     async (tx) => {
       let base = tx
@@ -178,7 +201,7 @@ export async function search(workspaceId: string, query: string, opts: SearchOpt
       }));
     },
     { db, snapshot: true },
-  );
+  ));
 }
 
 export interface ChangeRow {
