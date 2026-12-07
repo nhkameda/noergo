@@ -81,6 +81,11 @@
   background-position: var(--gx, 0) var(--gy, 0);
 }
 .w-map__canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--nr-focus); }
+/* The ring tells a keyboard its arrows work here. A map opened straight from a link takes the
+   focus before anyone has touched anything, and on a phone that drew a frame around it. */
+@media (hover: none) and (pointer: coarse) {
+  .w-map__canvas:focus-visible { box-shadow: none; }
+}
 .w-map__canvas.is-space { cursor: grab; }
 .w-map__canvas.is-panning { cursor: grabbing; }
 .w-map__world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }

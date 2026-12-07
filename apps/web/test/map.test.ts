@@ -2,7 +2,7 @@ import type { LaneDto, LayoutDto, LinkDto, NoteDto } from '@noergo/core/dto';
 import { opSchema, type Op } from '@noergo/core/ops/schema';
 import { describe, expect, it } from 'vitest';
 import { BRANCH_COLORS, COLORS } from '@noergo/core/limits';
-import { boundary, branchColors, buildPath, childSpot, edgeBetween, geometry, laneMap, ROOT_DEFAULT, treeLayout, viewFor, zoomAt, type Box, type Branch, type WH } from '@/components/workspace/map';
+import { boundary, branchColors, buildPath, childSpot, edgeBetween, geometry, laneMap, openingView, ROOT_DEFAULT, treeLayout, viewFor, zoomAt, type Box, type Branch, type WH } from '@/components/workspace/map';
 import { hangingPair, mapBranches, mapTree } from '@/components/workspace/tree';
 import { fromSnapshot, withPending, type Data } from '@/components/workspace/model';
 
@@ -363,6 +363,57 @@ describe('view', () => {
     const v = viewFor(wide, 390, 600, 0.7);
     expect(v.z).toBe(0.7);
     expect(v.x).toBe(195);
+  });
+
+  describe('the view a map opens with', () => {
+    // A map of 21 ideas in five branches, as it is laid out on both sides of its centre.
+    const centre = { x: 0, y: 0, w: 249, h: 60 };
+    const branches = [
+      { x: 271, y: -130, w: 124, h: 42 },
+      { x: 319, y: 130, w: 221, h: 42 },
+      { x: -249, y: 221, w: 81, h: 42 },
+      { x: -271, y: -2, w: 125, h: 42 },
+      { x: -263, y: -221, w: 110, h: 42 },
+    ];
+    const leaves = [
+      { x: 632, y: 8, w: 300, h: 60 },
+      { x: -535, y: -65, w: 300, h: 60 },
+      { x: -518, y: -284, w: 295, h: 42 },
+      { x: -491, y: 289, w: 300, h: 60 },
+    ];
+    const main = [centre, ...branches];
+    const all = [...main, ...leaves];
+    const onScreen = (v: { x: number; y: number; z: number }, b: { x: number; w: number }, cw: number) => v.x + (b.x - b.w / 2) * v.z >= 0 && v.x + (b.x + b.w / 2) * v.z <= cw;
+
+    it('frames everything on a wide canvas', () => {
+      const v = openingView(all, main, 1200, 800);
+      expect(v).toEqual(viewFor({ x0: -685, y0: -305, x1: 782, y1: 319 }, 1200, 800));
+      for (const b of all) expect(onScreen(v, b, 1200)).toBe(true);
+    });
+
+    it('on a phone, frames the centre and its main branches when everything would be too small to read', () => {
+      expect(viewFor({ x0: -685, y0: -305, x1: 782, y1: 319 }, 390, 678).z).toBeLessThan(0.3);
+      const v = openingView(all, main, 390, 678);
+      expect(v.z).toBe(0.5);
+      // The centre and the five branches are whole on the screen; what hangs from them runs off.
+      for (const b of main) expect(onScreen(v, b, 390)).toBe(true);
+      expect(leaves.some((b) => !onScreen(v, b, 390))).toBe(true);
+    });
+
+    it('on a phone, still frames everything when that reads', () => {
+      const small = [centre, { x: -60, y: 110, w: 130, h: 42 }, { x: 80, y: 110, w: 110, h: 42 }];
+      const v = openingView(small, small, 390, 678);
+      expect(v.z).toBeGreaterThanOrEqual(0.6);
+      for (const b of small) expect(onScreen(v, b, 390)).toBe(true);
+    });
+
+    it('never opens a phone under half size, whatever the branches span', () => {
+      const far = [centre, { x: -900, y: 0, w: 200, h: 42 }, { x: 900, y: 0, w: 200, h: 42 }];
+      const v = openingView(far, far, 390, 678);
+      expect(v.z).toBe(0.5);
+      // Centred on what it frames: the centre idea, here, in the middle of the screen.
+      expect(v.x).toBe(195);
+    });
   });
 });
 

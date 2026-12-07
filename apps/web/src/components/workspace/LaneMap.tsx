@@ -37,6 +37,7 @@ import {
   tempPath,
   TREE_MODES,
   treeLayout,
+  openingView,
   viewFor,
   WIDTHS,
   zoomAt,
@@ -370,11 +371,18 @@ export function LaneMap({ data, laneId, blocked, onClose }: { data: Data; laneId
     const c = canvas.current;
     const w = world.current;
     if (!c || !w) return;
+    // The centre and what hangs straight from it (or from nothing): what a phone opens on.
+    const top = new Set<string>([rootKey, ...branches.filter((b) => b.parent === rootKey || b.parent === null).map((b) => b.key)]);
     const list: (XY & WH)[] = [];
-    for (const el of w.querySelectorAll<HTMLElement>('[data-key]')) list.push({ x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: el.offsetWidth, h: el.offsetHeight });
-    // On a phone, open at a size that can be read and let the edges run off; "fit" still shows all.
-    setView(viewFor(bounds(list), c.clientWidth, c.clientHeight, c.clientWidth < 600 ? 0.7 : 0.2));
+    const main: (XY & WH)[] = [];
+    for (const el of w.querySelectorAll<HTMLElement>('[data-key]')) {
+      const box = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: el.offsetWidth, h: el.offsetHeight };
+      list.push(box);
+      if (top.has(el.dataset.key!)) main.push(box);
+    }
+    setView(openingView(list, main, c.clientWidth, c.clientHeight));
     c.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a thought opens; its branches are read as of now
   }, [laneId, setView]);
 
   useEffect(

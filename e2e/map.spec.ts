@@ -489,4 +489,16 @@ test('a new account’s last thought is a trip whose map opens with branches @mo
   }
   expect(sides.size).toBe(2);
   await expect(node(page, 'Book the pousada')).toHaveAttribute('data-done', 'true');
+
+  // A phone opens on the centre and its four branches, whole, at half size or more: the whole
+  // trip would be too small to read, and what hangs from the branches runs off the edges.
+  if (page.viewportSize()!.width < 600) {
+    const canvas = (await page.locator('.w-map__canvas').boundingBox())!;
+    for (const title of ['Trip along the coast', 'Paraty', 'Ubatuba', 'Go by car?', 'Before we go']) {
+      const b = (await node(page, title).boundingBox())!;
+      expect(b.x, title).toBeGreaterThanOrEqual(canvas.x);
+      expect(b.x + b.width, title).toBeLessThanOrEqual(canvas.x + canvas.width);
+    }
+    expect(parseInt(await page.locator('.w-map__zoom-label').innerText(), 10)).toBeGreaterThanOrEqual(50);
+  }
 });
