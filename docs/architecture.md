@@ -60,7 +60,7 @@ The browser API:
 | Endpoint | |
 |---|---|
 | `GET /api/snapshot` | The whole workspace at one `seq`. Long note bodies travel as excerpts. |
-| `POST /api/ops` | `{ ops: [{ opId, op }] }`, at most 50 ops and 2 MB. One result per op: `applied` (with `seq` and the effects), `conflict` or `rejected`. |
+| `POST /api/ops` | `{ ops: [{ opId, op }] }`, at most 50 ops and 2 MB of UTF-8 (413 above it; the browser sizes its batches in bytes, and on a 413 sends half as much at a time, in order). One result per op: `applied` (with `seq` and the effects), `conflict` or `rejected`. |
 | `GET /api/stream?since=<seq>` | `event: change` (one change-log row, `id: <seq>`), `event: reset` (reload the snapshot), `event: signed-out`. Heartbeat every 25 s. |
 
 Each web process holds one `LISTEN` connection, outside the pool. A notification only wakes

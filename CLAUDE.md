@@ -91,10 +91,27 @@ you can derive; these you cannot. Break one only with a reason written in the co
   answer for the old text. Each answer's own effect, not the store, says what the body held.
   An edit restored from the device has no editor waiting: if it conflicts or its note is
   gone, the store keeps its text in a new note (`keepCopies`), never drops it in silence.
+- A patch longer than `LIMITS.bodyPatch` (diff-match-patch percent-encodes: a Chinese
+  character is 9) goes as the whole body, with the version the editor last saw confirmed.
+  Never a guess at what the edits still out will make it: a guess can match a version an
+  agent made, and the body would overwrite its words. A wrong version is only a conflict.
 - Each tab stores its unsent ops under its own key, `queue:<user>:<tab>`, and holds a Web
   Lock of that name from before its first write until it stops. boot() takes over only the
   queues whose lock is free (a closed tab's) and `queue:<user>` (older versions): a key
   written without its lock held would be taken from a live tab.
+- A request of ops is sized in UTF-8 bytes, as the server's 2 MB counts them (a Chinese
+  character is 3 of them and 1 of a string's length). A 413 halves what one carries for the
+  life of the page and sends again from the head of the queue: order holds, and the ops stay
+  "sent", never revised. One op refused alone is dropped.
+- The sign-out button asks first when anything is unsent (`unsentCount`: this tab's ops and
+  every stored queue of the person), with `Confirm` (ui.tsx), never `window.confirm`. It
+  stops the store, signs out on the server and, only once the answer (the redirect home)
+  says the cookie is gone, calls `signOutHere()`: every key of the person goes, and
+  `{ signedOut: <user> }` on the BroadcastChannel `noergo:sign-out` makes each other tab
+  of theirs stop, delete its snapshot and queue, and go to sign in. Told earlier, a tab is
+  sent from the sign-in page straight back into the workspace. A store told is gone: it
+  writes nothing to IndexedDB again (a late 401, a timer, an editor saving as the page
+  hides). A shared page neither posts nor listens.
 
 ## Sign-in (apps/web/src/auth.ts, packages/core/src/identity.ts)
 - Auth.js does the OAuth dance only. It has no adapter and no tables. Accounts, links and the
@@ -121,7 +138,8 @@ you can derive; these you cannot. Break one only with a reason written in the co
   then clears the cookie). Its database check runs through `lib/session-check.ts`, so API
   routes and `/api/auth/session` answer 500 when the database cannot be asked, never 401:
   the browser takes a 401 for a sign-out. On a 401 the store still keeps its
-  `queue:<user>:<tab>`; only the sign-out button clears the queues (every tab's), and
+  `queue:<user>:<tab>`; only the sign-out button clears the queues (every tab's, after
+  asking when any is unsent, and the other open tabs of that person forget theirs), and
   boot() drops every queue of another person.
 
 ## Agents (apps/mcp)
