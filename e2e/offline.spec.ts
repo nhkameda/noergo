@@ -132,3 +132,43 @@ test('an edit made offline that cannot apply over a rewrite made elsewhere is ke
   expect(await bodyOf(copy.id)).toBe(typed);
   expect(await bodyOf(id!)).toBe('在另一台设备上整段重写。');
 });
+
+/** The keys this browser keeps for the app's cache, whoever they belong to. */
+function cachedKeys(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('noergo');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('cache')) {
+            db.close();
+            return resolve([]);
+          }
+          const all = db.transaction('cache', 'readonly').objectStore('cache').getAllKeys();
+          all.onerror = () => reject(all.error);
+          all.onsuccess = () => {
+            db.close();
+            resolve(all.result.map(String));
+          };
+        };
+      }),
+  );
+}
+
+test('signing out in one tab sends the other to sign in, and nothing of the workspace stays in the browser', async ({ page, context }) => {
+  await signIn(page, freshUser('lena'));
+  const other = await secondTab(context, '/en/app');
+  await settled(page);
+  await settled(other);
+  await expect.poll(() => cachedKeys(other)).toEqual(expect.arrayContaining([expect.stringMatching(/^snap:/)]));
+
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await other.waitForURL(/\/en\/signin/);
+  await page.waitForURL((url) => !url.pathname.includes('/app'));
+  // Longer than the delay before a tab writes its snapshot: none is left to write it back.
+  await other.waitForTimeout(2000);
+  expect(await cachedKeys(other)).toEqual([]);
+});

@@ -33,6 +33,9 @@ import { firstStepsPrefs, LAYOUT } from './view-prefs';
 import './workspace.css';
 
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
+
+/** How Next.js marks the redirect a server action answers with (its own isRedirectError is not public). */
+const isRedirect = (e: unknown) => typeof (e as { digest?: unknown } | null)?.digest === 'string' && (e as { digest: string }).digest.startsWith('NEXT_REDIRECT');
 const boardKey = (userId: string) => `noergo:board:${userId}`;
 
 /** What a click lands on to do something: a note, a control, a field. Anywhere else is blank. */
@@ -819,9 +822,18 @@ function AccountMenu({ store, data, agentsHref, adminHref, sourceUrl, signOut, o
             </div>
             <form
               action={async () => {
+                // Nothing more goes out, comes in or is cached while the server forgets the session.
                 store.stop();
-                await store.clearCache();
-                await signOut();
+                try {
+                  await signOut();
+                } catch (e) {
+                  // Anything but its redirect home (offline): the session lives on, and nothing is deleted.
+                  if (!isRedirect(e)) throw e;
+                  // Only now, with the cookie gone: the other tabs sent to sign in find no session to come back with.
+                  await store.signOutHere();
+                  throw e;
+                }
+                await store.signOutHere();
               }}
             >
               <button type="submit" className="w-menu__item">
