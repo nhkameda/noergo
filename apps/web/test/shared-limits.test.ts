@@ -23,4 +23,10 @@ describe('limits of shared links', () => {
     expect(visitorKey(visit({ 'x-real-ip': '2001:db8:1:2:ffff:ffff:ffff:ffff' }))).toBe(one);
     expect(visitorKey(visit({ 'x-real-ip': '2001:db8:1:3::a' }))).not.toBe(one);
   });
+
+  it('counts by X-Real-IP only, never by what the client puts in X-Forwarded-For', () => {
+    expect(visitorKey(visit({ 'x-real-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1' }))).toBe('203.0.113.7');
+    const forged = ['198.51.100.1', '198.51.100.2, 203.0.113.7'].map((xff) => visitorKey(visit({ 'x-forwarded-for': xff })));
+    expect(forged).toEqual(['unknown', 'unknown']);
+  });
 });

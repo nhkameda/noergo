@@ -26,11 +26,11 @@ export function sharedStart(req: Request, link: SharedLink): number | null {
  * Who a visitor is for the limits of people without an account (a link is opened by anyone
  * holding it): their address as the reverse proxy saw it, an IPv6 one by its /64
  * (core networkKey). The proxy must set X-Real-IP itself, never pass on the client's
- * (docker/Caddyfile does; any other proxy must too).
+ * (docker/Caddyfile does; any other proxy must too). Never X-Forwarded-For: its first
+ * entry is whatever the client sent. Without X-Real-IP every visitor is one.
  */
 export function visitorKey(req: Request): string {
-  const real = req.headers.get('x-real-ip')?.trim();
-  return networkKey(real || req.headers.get('x-forwarded-for')?.split(',')[0]);
+  return networkKey(req.headers.get('x-real-ip'));
 }
 
 /** The link of an API request under /api/shared/<token>, rate-limited per link and visitor; or the answer to give instead. */
