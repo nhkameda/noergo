@@ -1,4 +1,4 @@
-import { cursorSeq, rateLimit, resolveShare, shareCursor, shareIdOfToken, shareToken, type SharedLink } from '@noergo/core';
+import { cursorSeq, rateLimitAnonymous, resolveShare, shareCursor, shareIdOfToken, shareToken, type SharedLink } from '@noergo/core';
 import { apiError } from './api';
 import { PUBLIC_URL } from './env';
 
@@ -36,12 +36,12 @@ export function visitorKey(req: Request): string {
 /** The link of an API request under /api/shared/<token>, rate-limited per link and visitor; or the answer to give instead. */
 export async function sharedRequest(req: Request, token: string, kind: string, limit: number): Promise<{ link: SharedLink } | { error: Response }> {
   const key = visitorKey(req);
-  const tries = rateLimit(`shared:${kind}:${key}`, { limit: limit * 4, windowSeconds: 60 });
+  const tries = rateLimitAnonymous(`shared:${kind}:${key}`, { limit: limit * 4, windowSeconds: 60 });
   if (!tries.ok) return { error: apiError('rate_limited', 'too many requests', { retryAfter: tries.retryAfter }) };
   const link = await linkOf(token);
   // A wrong token, a link turned off and a target in the trash look the same.
   if (!link) return { error: apiError('not_found', 'this link is not available') };
-  const limited = rateLimit(`shared:${kind}:${link.id}:${key}`, { limit, windowSeconds: 60 });
+  const limited = rateLimitAnonymous(`shared:${kind}:${link.id}:${key}`, { limit, windowSeconds: 60 });
   if (!limited.ok) return { error: apiError('rate_limited', 'too many requests', { retryAfter: limited.retryAfter }) };
   return { link };
 }

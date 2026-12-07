@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { endConnectionOfGrant, LIMITS, rateLimit, recordSecurityEvent } from '@noergo/core';
+import { endConnectionOfGrant, LIMITS, rateLimit, rateLimitAnonymous, recordSecurityEvent } from '@noergo/core';
 import { getDb, sql } from '@noergo/core/db';
 import { HOST, LEGAL, MCP_RESOURCE, PORT, PUBLIC_ORIGIN, PUBLIC_URL } from './env';
 import { clientIp, header, json, readBody } from './http';
@@ -62,7 +62,7 @@ function nativeWhenLoopback(body: Record<string, unknown>): Record<string, unkno
 
 async function register(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const ip = clientIp(req);
-  const limit = rateLimit(`dcr:${ip ?? 'unknown'}`, { limit: DCR_PER_HOUR, windowSeconds: 3600 });
+  const limit = rateLimitAnonymous(`dcr:${ip ?? 'unknown'}`, { limit: DCR_PER_HOUR, windowSeconds: 3600 });
   if (!limit.ok) {
     void recordSecurityEvent({ kind: 'dcr_rate_limited', severity: 'medium', ip, userAgent: header(req, 'user-agent'), path: '/oauth/register' });
     return json(res, 429, { error: 'too_many_requests' }, { 'retry-after': String(limit.retryAfter) });
@@ -182,7 +182,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (discovery || (path.startsWith('/oauth/') && !path.startsWith('/oauth/interaction/'))) {
     const ip = clientIp(req);
     if (!discovery) {
-      const limit = rateLimit(`oauth:${ip ?? 'unknown'}`, { limit: OAUTH_PER_MINUTE, windowSeconds: 60 });
+      const limit = rateLimitAnonymous(`oauth:${ip ?? 'unknown'}`, { limit: OAUTH_PER_MINUTE, windowSeconds: 60 });
       if (!limit.ok) return json(res, 429, { error: 'too_many_requests' }, { 'retry-after': String(limit.retryAfter) });
     }
     // Endpoint URLs come from the issuer, never from the request's Host header.
