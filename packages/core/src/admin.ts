@@ -1,7 +1,7 @@
 import { revokeApiToken, revokeConnection, type ConnectionDto, type TokenDto, listAgentAccess } from './agents';
 import { getDb, isUuid, sql, type Db, type Tx } from './db';
 import { DomainError, notFound } from './errors';
-import { adminEmails, settingsPatchSchema, type SettingsPatch } from './settings';
+import { adminEmails, holdsAdmin, settingsPatchSchema, type SettingsPatch } from './settings';
 
 /**
  * What an administrator does: the accounts (block, agents, sessions, connections) and the
@@ -17,7 +17,8 @@ export interface AdminAccountRow {
   id: string;
   email: string;
   name: string;
-  role: 'user' | 'admin';
+  /** An administrator now (holdsAdmin): the role alone outlives a removal from the list. */
+  admin: boolean;
   agentsAllowed: boolean;
   blockedAt: string | null;
   createdAt: string;
@@ -42,6 +43,7 @@ const contains = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}
 export async function listAccounts(
   input: { search?: string; filter?: AccountFilter; page?: number },
   db: Db = getDb(),
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ accounts: AdminAccountRow[]; total: number; page: number; pageSize: number }> {
   const search = (input.search ?? '').trim().slice(0, 200);
   const page = Math.max(1, Math.floor(input.page ?? 1)) || 1;
@@ -67,7 +69,7 @@ export async function listAccounts(
       id: r.id,
       email: r.email,
       name: r.name,
-      role: r.role,
+      admin: holdsAdmin(r, env),
       agentsAllowed: r.agents_allowed,
       blockedAt: iso(r.blocked_at),
       createdAt: iso(r.created_at)!,
@@ -98,7 +100,7 @@ export async function accountDetail(userId: string, db: Db = getDb(), env: NodeJ
     id: u.id,
     email: u.email,
     name: u.name,
-    role: u.role,
+    admin: holdsAdmin(u, env),
     locale: u.locale,
     agentsAllowed: u.agents_allowed,
     blockedAt: iso(u.blocked_at),
@@ -120,7 +122,7 @@ export async function accountDetail(userId: string, db: Db = getDb(), env: NodeJ
 export async function isAdmin(userId: string, db: Db = getDb(), env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
   if (!isUuid(userId)) return false;
   const u = await db.selectFrom('users').select(['email', 'role', 'blocked_at', 'deleted_at']).where('id', '=', userId).executeTakeFirst();
-  return !!u && u.role === 'admin' && !u.blocked_at && !u.deleted_at && adminEmails(env).includes(u.email.toLowerCase());
+  return !!u && holdsAdmin(u, env) && !u.blocked_at && !u.deleted_at;
 }
 
 /** Runs an administrator's write and its audit line in one transaction, after checking the administrator again. */

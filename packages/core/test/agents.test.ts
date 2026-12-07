@@ -66,17 +66,36 @@ describe.skipIf(!testDb)('agents', () => {
       const enabled = await newAccount();
       const gone = await newAccount();
       const blocked = await newAccount();
-      await jobs.updateTable('users').set({ role: 'admin' }).where('id', '=', admin.userId).execute();
+      const { email } = await jobs.updateTable('users').set({ role: 'admin' }).where('id', '=', admin.userId).returning('email').executeTakeFirstOrThrow();
+      const env = { NOERGO_ADMIN_EMAILS: email.toUpperCase() };
       await jobs.updateTable('users').set({ agents_allowed: true }).where('id', '=', enabled.userId).execute();
       await jobs.updateTable('users').set({ deleted_at: new Date() }).where('id', '=', gone.userId).execute();
       await jobs.updateTable('users').set({ blocked_at: new Date(), agents_allowed: true }).where('id', '=', blocked.userId).execute();
-      expect(await agentAccessAllowed(plain.userId, app, 'all')).toBe(true);
-      expect(await agentAccessAllowed(plain.userId, app, 'granted')).toBe(false);
-      expect(await agentAccessAllowed(admin.userId, app, 'granted')).toBe(true);
-      expect(await agentAccessAllowed(enabled.userId, app, 'granted')).toBe(true);
+      expect(await agentAccessAllowed(plain.userId, app, 'all', env)).toBe(true);
+      expect(await agentAccessAllowed(plain.userId, app, 'granted', env)).toBe(false);
+      expect(await agentAccessAllowed(admin.userId, app, 'granted', env)).toBe(true);
+      expect(await agentAccessAllowed(enabled.userId, app, 'granted', env)).toBe(true);
       expect(await agentAccessAllowed(gone.userId, app, 'all')).toBe(false);
       expect(await agentAccessAllowed(blocked.userId, app, 'all')).toBe(false);
       expect(await agentAccessAllowed('not-a-uuid', app, 'all')).toBe(false);
+    });
+
+    it('stops counting an administrator taken off NOERGO_ADMIN_EMAILS before their next sign-in, and leaves them to agents_allowed', async () => {
+      const { app, jobs } = pools();
+      const a = await newAccount();
+      const { email } = await jobs.updateTable('users').set({ role: 'admin' }).where('id', '=', a.userId).returning('email').executeTakeFirstOrThrow();
+      const listed = { NOERGO_ADMIN_EMAILS: `other@example.test, ${email}` };
+      const off = { NOERGO_ADMIN_EMAILS: 'other@example.test' };
+      expect(await agentAccessAllowed(a.userId, app, 'granted', listed)).toBe(true);
+      // The role column still says admin: only the list counts.
+      expect(await agentAccessAllowed(a.userId, app, 'granted', off)).toBe(false);
+      expect(await agentAccessAllowed(a.userId, app, 'granted', {})).toBe(false);
+      await jobs.updateTable('users').set({ agents_allowed: true }).where('id', '=', a.userId).execute();
+      expect(await agentAccessAllowed(a.userId, app, 'granted', off)).toBe(true);
+      await jobs.updateTable('users').set({ agents_allowed: false }).where('id', '=', a.userId).execute();
+      expect(await agentAccessAllowed(a.userId, app, 'granted', off)).toBe(false);
+      // Still listed, the switch does not take it away.
+      expect(await agentAccessAllowed(a.userId, app, 'granted', listed)).toBe(true);
     });
   });
 

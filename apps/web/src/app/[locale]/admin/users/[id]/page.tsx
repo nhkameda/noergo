@@ -45,7 +45,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ l
           {account.name && <p style={{ margin: 0 }}>{account.name}</p>}
         </div>
         <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>
-          {account.role === 'admin' && <AccountTag tone="neutral">{t('tags.admin')}</AccountTag>}
+          {account.admin && <AccountTag tone="neutral">{t('tags.admin')}</AccountTag>}
           {account.agentsAllowed && <AccountTag tone="success">{t('tags.agents')}</AccountTag>}
           {account.blockedAt && <AccountTag tone="danger">{t('tags.blocked')}</AccountTag>}
         </div>

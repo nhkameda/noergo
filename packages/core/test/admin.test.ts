@@ -56,6 +56,22 @@ describe.skipIf(!testDb)('administration', () => {
     await expect(setAgentsAllowed(admin.id, target.userId, true, app, {})).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('tags an account as administrator by the same test, not by its role alone', async () => {
+    const { app, jobs } = pools();
+    const admin = await newAdmin();
+    const { email } = await jobs.selectFrom('users').select('email').where('id', '=', admin.id).executeTakeFirstOrThrow();
+    const row = async (env: NodeJS.ProcessEnv) => (await listAccounts({ search: email }, app, env)).accounts.find((a) => a.id === admin.id);
+    expect(await row(admin.env)).toMatchObject({ admin: true });
+    expect(await accountDetail(admin.id, app, admin.env)).toMatchObject({ admin: true });
+    // Off the list, the role column still says admin until they sign in again; the tag goes now.
+    expect(await row({})).toMatchObject({ admin: false });
+    expect(await accountDetail(admin.id, app, {})).toMatchObject({ admin: false });
+    // On the list without the role (not signed in since), not yet.
+    const plain = await newAccount();
+    const { email: listed } = await jobs.selectFrom('users').select('email').where('id', '=', plain.userId).executeTakeFirstOrThrow();
+    expect(await accountDetail(plain.userId, app, { NOERGO_ADMIN_EMAILS: listed })).toMatchObject({ admin: false, listedAdmin: true });
+  });
+
   it('lists accounts by e-mail or name, taking % and _ literally', async () => {
     const { app, jobs } = pools();
     const tag = newId().slice(-8);

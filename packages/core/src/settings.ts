@@ -39,6 +39,14 @@ export function adminEmails(env: NodeJS.ProcessEnv = process.env): string[] {
   return list(env.NOERGO_ADMIN_EMAILS);
 }
 
+/**
+ * The account holds the administration now: the role, and an e-mail on the current list.
+ * The role alone is only resynced at sign-in, so someone taken off the list keeps it until then.
+ */
+export function holdsAdmin(u: { role: string; email: string }, env: NodeJS.ProcessEnv = process.env): boolean {
+  return u.role === 'admin' && adminEmails(env).includes(u.email.toLowerCase());
+}
+
 interface EnvSettings {
   signup: SignupMode | undefined;
   allowlist: string[] | undefined;
