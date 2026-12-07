@@ -37,6 +37,11 @@ you can derive; these you cannot. Break one only with a reason written in the co
   by field, or every save looks like a change.
 - Agents never hard-delete. Delete is the trash (30 days); a revision is cut before every
   agent write to a note.
+- Only the worker hard-deletes: `purgeTrash` (`trash.ts`) removes what has been in the trash
+  longer than 30 days, under the workspace lock, and lowers `note_count` and `storage_bytes`
+  by exactly what went. Links, map places and share links have no foreign key and go by id
+  there: a new table that points at a note, a thought, a board or a file without a foreign
+  key must be added to it, or its rows are left pointing at nothing.
 
 ## Web (apps/web)
 - web never listens on `HOSTNAME=127.0.0.1`. Next.js normalizes that host to `localhost` in

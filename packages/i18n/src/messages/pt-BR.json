@@ -449,7 +449,7 @@
     "returnsTo": "Ao responder, você volta para {host}.",
     "canTitle": "Ele vai poder",
     "canRead": "Ler seus quadros, pensamentos e ideias.",
-    "canWrite": "Criar e alterar quadros, pensamentos e ideias, e ligar ideias. Ele nunca apaga nada de vez: o que remove vai para a lixeira, e você pode desfazer qualquer mudança.",
+    "canWrite": "Criar e alterar quadros, pensamentos e ideias, e ligar ideias. O que ele remove fica 30 dias na lixeira, e você pode desfazer qualquer mudança.",
     "readOnly": "Só leitura: ele pode ver, não alterar nada",
     "allow": "Permitir",
     "cancel": "Cancelar",
