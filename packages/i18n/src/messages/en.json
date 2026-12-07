@@ -42,7 +42,7 @@
   "app": {
     "pageTitle": "Your boards · noergo",
     "loading": "Loading your boards…",
-    "offline": "Offline — changes are saved on this device and sent when you reconnect.",
+    "offline": "Offline. Changes are saved on this device and sent when you reconnect.",
     "reconnecting": "Reconnecting…",
     "saving": "Saving {count, plural, one {# change} other {# changes}}…",
     "live": "Up to date",
@@ -71,7 +71,7 @@
     "noteText": "Write a note… Enter saves, Shift+Enter starts a new line.",
     "add": "Add",
     "cancel": "Cancel",
-    "capture": "Capture an idea — it goes to “{column}”",
+    "capture": "Capture an idea: it goes to “{column}”",
     "captureLabel": "Capture a note",
     "captureNoColumn": "Create a board and a thought first",
     "search": "Search",

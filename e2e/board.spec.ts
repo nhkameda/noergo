@@ -6,6 +6,7 @@ test('a new account starts on the welcome board @mobile', async ({ page }) => {
   await expect(lane(page, 'Inbox')).toBeVisible();
   await expect(card(page, 'Welcome to noergo')).toBeVisible();
   await expect(page.locator('.w-status')).toHaveAttribute('data-tone', 'on');
+  await expect(page.getByRole('textbox', { name: 'Capture a note' })).toHaveAttribute('placeholder', 'Capture an idea: it goes to “Inbox”');
 });
 
 test('capture, edit and delete a note, and it all survives a reload', async ({ page }) => {

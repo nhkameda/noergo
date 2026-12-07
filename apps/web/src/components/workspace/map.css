@@ -10,18 +10,22 @@
 }
 @keyframes w-map-in { from { opacity: 0; transform: scale(0.99); } }
 
+/* One line while the thought's names keep 12rem beside the tools; past that (an owner's
+   tools on a phone) the tools go to a line of their own, so the title never shrinks to
+   nothing, the kicker never runs over a tool and no tool is pushed off the edge. */
 .w-map__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--nr-space-3);
+  gap: var(--nr-space-1) var(--nr-space-3);
   padding: var(--nr-space-2) var(--nr-space-4);
   border-bottom: 1px solid var(--nr-border);
   background: var(--nr-surface);
 }
-.w-map__names { flex: 1; min-width: 0; }
-.w-map__kicker { margin-bottom: 4px; font: var(--nr-weight-medium) 10.5px/1 var(--nr-font-mono); letter-spacing: var(--nr-tracking-caps); text-transform: uppercase; color: var(--nr-text-subtle); }
+.w-map__names { flex: 1 1 12rem; min-width: 0; }
+.w-map__kicker { margin-bottom: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--nr-weight-medium) 10.5px/1 var(--nr-font-mono); letter-spacing: var(--nr-tracking-caps); text-transform: uppercase; color: var(--nr-text-subtle); }
 .w-map__title { margin: 0; overflow: hidden; font: var(--nr-weight-bold) var(--nr-text-xl)/1.15 var(--nr-font-display); letter-spacing: var(--nr-tracking-display); white-space: nowrap; text-overflow: ellipsis; }
-.w-map__actions { display: flex; align-items: center; gap: var(--nr-space-1); }
+.w-map__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--nr-space-1); margin-inline-start: auto; }
 .w-map__bar[data-over] { box-shadow: inset 0 0 0 3px var(--nr-focus); }
 /* The layouts menu (it opens from the bar, but in the top layer: none of the bar's tint reaches it). */
 .w-map__layout { gap: var(--nr-space-2); }
@@ -419,12 +423,11 @@
   .w-map__hints { display: none; }
 }
 @media (max-width: 720px) {
-  .w-map__bar { padding: var(--nr-space-2) var(--nr-space-3); gap: var(--nr-space-2); }
+  .w-map__bar { padding: var(--nr-space-2) var(--nr-space-3); gap: var(--nr-space-1) var(--nr-space-2); }
   .w-map__title { font-size: var(--nr-text-lg); }
   .w-map__cover { height: 36px; }
   /* The cover names the column; its title stays for screen readers. */
   .w-map__bar:has(.w-map__cover:not(.w-map__cover--slot)) .w-map__names { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .w-map__actions { margin-inline-start: auto; }
   /* The panel is a sheet over the bottom of the map; zoom goes up. */
   .w-map__zoom { top: var(--nr-space-3); right: var(--nr-space-3); bottom: auto; }
   /* A pinch zooms here; the buttons stay for one hand. */
